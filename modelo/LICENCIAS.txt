@@ -1,0 +1,51 @@
+Modelos de terceros usados en la calle / Third-party models used on the street
+
+COCHES / CARS (trafico.glb, trafico.webp)
+Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Cambios: menos polígonos, una sola textura horneada y colores nuevos; la patrulla no lleva escudos.
+Changes: fewer polygons, one baked texture and new colors; the police car carries no badges.
+
+- "2001 Crown Victoria Taxi Game Prop", 8sianDude
+  https://sketchfab.com/3d-models/2429a825ff1646568e8e6e1453f9c501
+- "NYPD Chevrolet Impala", alban
+  https://sketchfab.com/3d-models/3163530e1c434fbeb23ad58db4cab882
+- "Generic sedan 2010 - Low poly model", Daniel Zhabotinsky
+  https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6
+- "Generic SUV - Low poly model", Daniel Zhabotinsky
+  https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d
+- "Light Box Truck - Low poly model", Daniel Zhabotinsky
+  https://sketchfab.com/3d-models/cbc508a5ad424d79b2f2c8a3de7e1cd3
+- "Shvan '92 Ambulance - Low Poly model", Daniel Zhabotinsky
+  https://sketchfab.com/3d-models/shvan-92-ambulance-low-poly-model-2856dd3c61f940909dced9a5c0379484
+- "Generic Town Bus", own.guest
+  https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd
+- "Mercedes Benz Sprinter 2006", Max
+  https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73
+
+PERSONAS / PEOPLE (gente.bin, gente.webp, persona*.glb, persona*.webp)
+Microsoft Rocketbox Avatar Library
+https://github.com/microsoft/Microsoft-Rocketbox
+
+MIT License
+Copyright (c) 2020 Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+FACHADAS / FACADES (fachadas.webp): Poly Haven, CC0 - https://polyhaven.com/textures
+TIENDAS / SHOPS (tiendas.webp): Poly Haven, CC0 - https://polyhaven.com/hdris
