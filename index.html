@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><!--titulo--></title>
+<meta name="description" content="<!--descripcion-->">
+<meta name="theme-color" content="#c4281b">
+<meta property="og:title" content="<!--titulo-->"><meta property="og:description" content="<!--descripcion-->"><meta property="og:type" content="website">
+<meta property="og:image" content="https://pablo2611.github.io/optimus-gen-3-tesla/portada.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./icono.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="saltar" href="#pecho" data-t="saltar"></a>
+<div id="fondo" aria-hidden="true"><div id="palabras"></div></div>
+<canvas id="lienzo" aria-hidden="true"></canvas>
+<svg id="lineas" aria-hidden="true"></svg><div id="marcas" aria-hidden="true"></div>
+<header>
+  <div class="mandos">
+    <button type="button" id="auto" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M6 4l10 6-10 6z"/><path class="pausa" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg><span></span></button>
+    <button type="button" id="sonido" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3L10.5 4v12L6 12.5H3z"/><path class="ondas" d="M13 7.2a4 4 0 010 5.6M15.2 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="mudo" d="M13 8l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span></span></button>
+    <button type="button" id="idioma"></button>
+  </div>
+</header>
+<nav id="partes"></nav>
+<p id="carga" role="status"></p>
+<main id="historia"><!--historia--></main>
+<footer id="fuentes"><!--fuentes--></footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

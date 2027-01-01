@@ -1,0 +1,31 @@
+{
+  "name": "optimus-gen-3-tesla",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Optimus Gen 3 | Tesla: un humanoide modelado en Blender que se arma pieza por pieza con el scroll.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "wasm": "node scripts/wasm.mjs",
+    "modelo": "node scripts/blender-mcp.mjs blender/base.py blender/robot.py blender/exportar.py",
+    "build": "tsc --noEmit && vite build",
+    "start": "node scripts/servidor.mjs",
+    "publicar": "node scripts/publicar.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:rust": "node scripts/probar-rust.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/hubot-sans": "^6.0.3",
+    "@fontsource-variable/mona-sans": "^6.0.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "5.9",
+    "vite": "^8.4.6"
+  }
+}
