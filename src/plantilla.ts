@@ -12,7 +12,7 @@ export function paleta(l: Idioma): string {
 export function historia(l: Idioma): string {
   const T = TEXTOS[l], u = T.ui; const haz = (ids: [string, string][]) => `<div class="fila" role="group" aria-label="${u.haz}">${ids.map(([k, n]) => `<button type="button" class="ficha" data-haz="${k}" aria-pressed="false">${n}</button>`).join('')}</div>`;
   const extras: Record<string, string> = {
-    inicio: `<p class="acciones"><button type="button" class="boton" data-accion="empezar">${u.empezar}</button><span>${u.empezarMudo}</span></p>`,
+    inicio: `<p class="acciones"><button type="button" class="boton" data-accion="empezar">${u.empezar}</button><span>${u.empezarMudo}</span></p><p class="autor">${u.autor} <a href="https://github.com/pablo2611" rel="noopener" target="_blank">Pablo Sánchez</a></p>`,
     modelo: `<ol class="linea">${T.linea.map(([a, t]) => `<li><b>${a}</b><span>${t}</span></li>`).join('')}</ol>`,
     mano: `<label class="control"><span>${u.mano}</span><input type="range" min="0" max="100" value="12" data-control="mano"></label>`,
     calle: `<dl class="vivo"><div><dt data-vivo="vel">0</dt><dd>${u.velocidad}</dd></div><div><dt data-vivo="pasos">0</dt><dd>${u.pasos}</dd></div></dl>`,

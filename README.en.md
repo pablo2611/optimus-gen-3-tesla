@@ -6,7 +6,7 @@
 
 **Meet the humanoid, build it piece by piece, watch it run through Times Square and talk to it.**
 
-A 153-part robot modeled in Blender. It answers with Grok, the AI from xAI. Narrated in English and Spanish.
+A 153-part robot modeled in Blender. It answers with Grok, the AI from xAI. Narrated in English and Spanish, with a voice of its own for the robot.
 
 **[Open the experience ↗](https://pablo2611.github.io/optimus-gen-3-tesla/?lang=en)**
 
@@ -30,7 +30,7 @@ A 153-part robot modeled in Blender. It answers with Grok, the AI from xAI. Narr
 - **Feet:** the toes bend and the sole feels the weight.
 - **Arms and hands:** the motors live in the forearm and pull the fingers with cables. You can close the hand yourself.
 - **Head:** cameras, computer and visor.
-- **Times Square:** it runs at about 5 mph between buildings with their real shape and height.
+- **Times Square:** it runs at about 5 mph between buildings with their real shape and height, with taxis, buses and people walking.
 - **What it can do:** run, dance, kung fu, lift boxes and wave.
 - **Conversation:** ask it something or give it an order, typed or spoken.
 - **Workshop:** pick a color, finish and visor light, pull it apart and tap any part to see what it is.
@@ -101,10 +101,12 @@ The model and the motion engine are already built. You only need these to change
 | --- | --- | --- |
 | `npm run modelo` | Rebuilds and exports the robot | Blender running its MCP server on port 9876 |
 | `npm run wasm` | Builds the motion engine | Rust with `wasm32-unknown-unknown` |
-| `npm run calle` | Rebuilds the taxi and street furniture | Blender, as above |
+| `npm run calle` | Rebuilds the street furniture | Blender, as above |
 | `npm run ciudad` | Downloads the Times Square buildings again | Internet |
 | `npm test` | Checks model, copy, audio, engine and server | Node.js |
 | `npm run test:rust` | Tests the motion engine | Rust with `wasm32-wasip1` |
 | `npm run publicar` | Builds and pushes the page to `gh-pages` | Write access to the repo |
+
+The cars, people and facades are public resources; [here are their authors (Spanish)](docs/FUENTES.md#times-square).
 
 Made by Pablo Sánchez.

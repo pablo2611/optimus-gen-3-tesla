@@ -1,8 +1,9 @@
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, LineSegments, LinearFilter, LinearMipmapLinearFilter,
-  Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Points, Quaternion, Scene, ShaderMaterial, ShapeUtils, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, HalfFloatType,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataArrayTexture, DynamicDrawUsage, Float32BufferAttribute, Group, ImageLoader, InstancedMesh, LineSegments, LinearFilter, LinearMipmapLinearFilter,
+  Matrix4, Light, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, type PMREMGenerator, Points, Quaternion, RepeatWrapping, Scene, ShaderMaterial, ShapeUtils, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, HalfFloatType,
 } from 'three';
 import { abrirGLB, pintura } from './material.ts';
+import { Vida } from './vida.ts';
 
 interface Casa { p: number[]; b: number; h: number; a: number; n?: string }
 const azar = (n: number) => { const s = Math.sin(n * 91.7 + 17.3) * 43758.5453; return s - Math.floor(s); };
@@ -17,22 +18,37 @@ const COMUN = /* glsl */`
 vec3 resplandor(vec3 p,float t){ float k=exp(-p.y*.022)*exp(-abs(p.x)*.010); float m=ruido(vec2(p.z*.045+3.,sign(p.x)*4.+t*.10)),q=ruido(vec2(p.z*.06+40.,sign(p.x)*9.-t*.08)); return k*(vec3(.40,.37,.36)+vec3(.55,.10,.10)*smoothstep(.50,.85,m)+vec3(.08,.22,.55)*smoothstep(.52,.85,q)+vec3(.34,.22,.05)*smoothstep(.5,.2,m)); }
 `;
 
+/** Nombres de negocio inventados para los rótulos de la calle. */
+function rotulos(): CanvasTexture {
+  const c = document.createElement('canvas'), N = ['Seventh Ave Deli', 'Pizza by the slice', 'Broadway Books', 'Café 24 hours', 'Midtown Phones', 'Hotel Marlowe', 'Lights & Lamps', 'Souvenirs', 'Empire Diner Bar', 'The Umbrella Shop', 'Pharmacy', 'Matinee Tickets', 'Nine Lives Records', 'Bagels']; c.width = 1024; c.height = 14 * 220;
+  const x = c.getContext('2d')!; x.fillStyle = '#000'; x.fillRect(0, 0, 1024, c.height); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  N.forEach((t, i) => { const f = ['800 {}px "Hubot Sans Variable"', 'italic 700 {}px Georgia', '600 {}px "Mona Sans Variable"'][i % 3]!; x.font = f.replace('{}', '100'); const w = x.measureText(t).width; x.font = f.replace('{}', String(Math.min(138, 100 * 930 / w))); x.fillText(t, 512, i * 220 + 116); });
+  const t = new CanvasTexture(c); t.minFilter = LinearMipmapLinearFilter; t.anisotropy = 8; return t;
+}
+
+/** Separa la tira de fachadas en capas, para que cada una se repita sin contaminar a la vecina. */
+async function fachadas(url: string, lado: number): Promise<DataArrayTexture> {
+  const im = await new ImageLoader().loadAsync(url), c = document.createElement('canvas'), n = Math.round(im.height / im.width); c.width = lado; c.height = lado; const x = c.getContext('2d', { willReadFrequently: true })!, d = new Uint8Array(lado * lado * 4 * n);
+  for (let i = 0; i < n; i++) { x.setTransform(1, 0, 0, -1, 0, lado); x.drawImage(im, 0, i * im.width, im.width, im.width, 0, 0, lado, lado); d.set(x.getImageData(0, 0, lado, lado).data, i * lado * lado * 4); }
+  const t = new DataArrayTexture(d, lado, lado, n); t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+
 export class Ciudad {
   readonly grupo = new Group(); readonly t = { value: 0 }; entorno: Texture | null = null;
   private atlas = new WebGLRenderTarget(2048, 2048, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
   private espejo = new WebGLRenderTarget(512, 512, { type: HalfFloatType }); private espejoCam = new PerspectiveCamera(); private suelo!: Mesh; private uEspejo = { value: this.espejo.texture }; readonly pies = { value: [new Vector3(), new Vector3()] }; private uTam = { value: new Vector2(1, 1) };
-  private autos!: InstancedMesh; private letreros!: InstancedMesh; private tabla: { x: number; z: number; v: number; taxi: boolean }[] = []; private brillos!: Points; private nBrillos = 0;
+  private brillos!: Points; private nBrillos = 0;
   private lluvia!: LineSegments; private desplaza = { value: new Vector3() }; readonly carril = 4.2;
   caja!: Mesh;
   private m = new Matrix4(); private q = new Quaternion(); private v = new Vector3(); private s = new Vector3(1, 1, 1);
 
   static async cargar(base: string): Promise<Ciudad> {
-    const [d, piezas] = await Promise.all([fetch(`${base}modelo/times-square.json`).then((r) => r.json() as Promise<{ edificios: Casa[] }>), abrirGLB(`${base}modelo/calle.glb`, base)]);
-    return new Ciudad(d.edificios, piezas);
+    const [d, piezas, vida, muros, ventanas, tiendas] = await Promise.all([fetch(`${base}modelo/times-square.json`).then((r) => r.json() as Promise<{ edificios: Casa[] }>), abrirGLB(`${base}modelo/calle.glb`, base), Vida.cargar(base), fachadas(`${base}modelo/muros.webp`, 512), fachadas(`${base}modelo/ventanas.webp`, innerWidth < 820 ? 512 : 1024), fachadas(`${base}modelo/tiendas.webp`, 512)]);
+    return new Ciudad(d.edificios, piezas, vida, muros, ventanas, tiendas);
   }
 
-  private constructor(casas: Casa[], g: Map<string, BufferGeometry>) {
-    this.cielo(); this.edificios(casas); this.pantallas(casas); this.pavimento(); this.mobiliario(casas, g); this.gente(); this.vapor(); this.llueve();
+  private constructor(casas: Casa[], g: Map<string, BufferGeometry>, private vida: Vida, private muros: DataArrayTexture, private ventanas: DataArrayTexture, private tiendas: DataArrayTexture) {
+    this.cielo(); this.edificios(casas); this.pantallas(casas); this.pavimento(); this.mobiliario(casas, g); this.grupo.add(vida.grupo); this.vapor(); this.llueve();
     this.grupo.visible = false;
   }
 
@@ -60,36 +76,28 @@ export class Ciudad {
       for (const f of ShapeUtils.triangulateShape(q, [])) I.push(o + f[0]!, o + f[1]!, o + f[2]!);
     });
     const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(N, 3)); g.setAttribute('uv', new Float32BufferAttribute(U, 2)); g.setAttribute('dat', new Float32BufferAttribute(D, 4)); g.setIndex(I);
-    const m = new ShaderMaterial({ side: 2, uniforms: { t: this.t }, vertexShader: 'attribute vec4 dat; varying vec4 vd; varying vec2 vu; varying vec3 vn,vp,vw; void main(){ vd=dat; vu=uv; vn=normal; vp=position; vec4 w=modelMatrix*vec4(position,1.); vw=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-      fragmentShader: /* glsl */`varying vec4 vd; varying vec2 vu; varying vec3 vn,vp,vw; uniform float t; ${COMUN}
+    const m = new ShaderMaterial({ side: 2, uniforms: { t: this.t, uMuro: { value: this.muros }, uVent: { value: this.ventanas }, uTienda: { value: this.tiendas }, uRotulo: { value: rotulos() } }, vertexShader: 'attribute vec4 dat; varying vec4 vd; varying vec2 vu; varying vec3 vn,vp,vw; void main(){ vd=dat; vu=uv; vn=normal; vp=position; vec4 w=modelMatrix*vec4(position,1.); vw=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader: /* glsl */`varying vec4 vd; varying vec2 vu; varying vec3 vn,vp,vw; uniform float t; uniform highp sampler2DArray uMuro,uVent,uTienda; uniform sampler2D uRotulo; ${COMUN}
       void main(){
         float s=vd.x, an=vd.y; vec3 col; vec3 luz=resplandor(vp,t); vec3 V=vw-cameraPosition; float dist=length(V); V/=dist;
         if(an<-1.5){ col=vec3(.030,.030,.040)*(.6+.5*ruido(vp.xz*.35)); }
         else if(an<-.5){ float d=step(.5,fract(vu.x/.9))*.35+.65; col=vec3(.30,.27,.23)*d*luz*.42; }
         else {
-          bool vid=an>1955.; float aw=vid?1.55:(2.5+s*.9), ah=vid?3.9:3.45; float nw=max(1.,floor(vd.w/aw+.5)); vec2 c=vec2(vu.x/vd.w*nw,(vu.y-5.2)/ah); aw=vd.w/nw;
-          vec2 id=floor(c), f=fract(c); vec2 hueco=vid?vec2(.465,.40):vec2(.185+.06*s,.285); vec2 fw=fwidth(c); vec2 q=abs(f-.5);
-          float v=smoothstep(hueco.x+fw.x,hueco.x-fw.x,q.x)*smoothstep(hueco.y+fw.y,hueco.y-fw.y,q.y); float lejos=clamp(max(fw.x,fw.y)*1.3-.25,0.,1.); v=mix(v,hueco.x*hueco.y*4.,lejos);
-          float r=az(id+s*97.), r2=az(id*1.7+s*31.); bool bajo=vu.y<5.2;
-          // Muro
-          vec3 tono=s<.34?vec3(.36,.17,.12):s<.7?vec3(.46,.41,.34):vec3(.30,.27,.26); if(vid) tono=vec3(.10,.11,.13);
-          float gr=ruido(vu*vec2(.6,.25))*.35+ruido(vu*5.)*.25+.55; float lad=vid?1.:mix(.86+.14*step(.12,fract(vu.y*3.2))*step(.06,fract(vu.x*1.9+step(.5,fract(vu.y*1.6))*.5)),.95,clamp(dist/45.,0.,1.));
-          float franja=vid?1.:(1.-.35*smoothstep(.06,.0,abs(f.y-.965)-.01)); float ladoL=.72+.28*abs(vn.x);
-          vec3 muro=tono*gr*lad*franja*ladoL*luz*.62; muro*=1.-.55*smoothstep(hueco.x+.10,hueco.x,q.x)*smoothstep(hueco.y+.09,hueco.y,q.y)*(1.-v)*(vid?0.:1.);
-          // Cuarto detrás del vidrio, por trazado de una caja
-          vec3 T=normalize(cross(vec3(0,1,0),vn)); vec3 rd=vec3(dot(V,T),V.y,max(-dot(V,vn),.05)); vec3 ro=vec3((f-.5)*vec2(aw,ah),0.); vec3 caj=vec3(aw,ah,3.6+2.*r2)*vec3(.5,.5,1.);
-          vec3 k=(sign(rd)*caj-ro)/rd; float d=min(min(k.x,k.y),k.z); vec3 h=ro+rd*d;
-          vec3 pared=mix(vec3(1.,.72,.42),vec3(.80,.90,1.),step(.68,r2)); if(vid) pared=mix(vec3(1.,.88,.68),vec3(.78,.90,1.),step(.5,r2));
-          float som=(k.y<k.x&&k.y<k.z)?(rd.y>0.?1.25:.35):(k.z<k.x?.75+.25*ruido(h.xy*1.3+r*40.):.55); som*=1.-.45*h.z/caj.z;
-          float prende=step(vid?.58:.66,r)*step(.18,fract(r*7.3)); prende*=.55+.9*r2; if(fract(r*53.)>.985) prende*=step(.3,sin(t*9.+r*99.));
-          vec3 dentro=pared*som*prende*.55; float cortina=vid?0.:step(f.y-.5,.29-fract(r*19.)*.45); dentro=mix(pared*prende*.11,dentro,mix(cortina,.6,lejos));
-          float marco=vid?0.:max(smoothstep(.022+fw.y,.022-fw.y,abs(f.y-.5)),smoothstep(.014+fw.x,.014-fw.x,abs(f.x-.5))*step(.5,fract(s*13.)))*(1.-lejos); dentro*=1.-.85*marco;
-          // Vidrio: devuelve cielo y pantallas
-          vec3 R=reflect(V,vn); float fr=.06+.60*pow(1.-max(-dot(V,vn),0.),4.); vec3 cielo=mix(vec3(.10,.065,.06),vec3(.020,.026,.055),smoothstep(0.,.5,R.y)); float pan=step(.62,ruido(vec2(atan(R.x,R.z)*9.,vp.y*.06+R.y*7.)+s*9.)); cielo+=pan*exp(-vp.y*.016)*mix(vec3(.9,.16,.30),vec3(.18,.45,1.),ruido(vec2(vp.y*.05,s*50.+t*.15)))*.55;
-          vec3 vidrio=dentro+cielo*fr*(vid?1.6:.9)*(1.-.7*marco);
-          if(bajo){ float pz=vu.x/4.6, pf=fract(pz), pi=az(vec2(floor(pz),s*77.)); float fx=fwidth(pz); float vt=smoothstep(.04-fx,.04+fx,pf)*smoothstep(.96+fx,.96-fx,pf)*step(.5,vu.y)*step(vu.y,3.7); vec3 tc=mix(vec3(1.,.80,.52),pi>.7?vec3(.55,.80,1.):vec3(1.,.93,.84),pi); float ey=vu.y-.5; vec2 mq=vec2(vu.x/.82,0.); float mi=az(vec2(floor(mq.x),s*41.)),mf=abs(fract(mq.x)-.5)*.82; float alto=1.0+mi*.9; float an2=mix(.085,.19,smoothstep(.25,alto-.42,ey))*mix(1.,.55,smoothstep(alto-.44,alto-.34,ey)); float cu=smoothstep(an2+.02,an2-.02,mf)*step(ey,alto-.30)+smoothstep(.115,.095,length(vec2(mf,ey-alto+.17))); cu*=step(.60,mi); float est=(.30+.75*smoothstep(.2,3.1,ey))*(1.-.78*min(1.,cu))+.9*smoothstep(.05,.0,abs(ey-2.85))*step(.3,fract(vu.x*.9)); est*=.9+.2*ruido(vu*vec2(1.3,1.9)); col=mix(tono*.30*luz,tc*est*(pi>.18?.80:.05)+cielo*fr*.5,vt);
-            float rot=step(3.95,vu.y)*step(vu.y,4.85)*step(.08,pf)*step(pf,.92); vec3 rc=pi<.33?vec3(1.,.13,.16):pi<.66?vec3(.16,.55,1.):vec3(1.,.70,.22); col=mix(col,rc*(.22+1.15*step(.50,ruido(vec2(vu.x*5.5,pi*20.)))*step(.22,fract(vu.x*2.6))*smoothstep(.42,.34,abs(vu.y-4.4))),rot*.8); }
-          else col=mix(muro,vidrio,v);
+          bool vid=an>1955., bajo=vu.y<5.2; vec3 tono=s<.34?vec3(.36,.17,.12):s<.7?vec3(.46,.41,.34):vec3(.30,.27,.26); if(vid) tono=vec3(.10,.11,.13);
+          // Cada edificio toma una fachada real según su época y su altura. cf: columnas y plantas que trae la foto.
+          float k=vid?3.+floor(s*4.99):(vd.z>75.&&s>.45?6.+step(.72,s):floor(s*2.99)); vec2 cf=k<2.5?vec2(6.):k<3.5?vec2(16.,12.):k<4.5?vec2(12.):k<5.5?vec2(10.,8.):k<6.5?vec2(8.,12.):vec2(12.);
+          float aw=k<2.5?3.5:k<3.5?2.5:k<4.5?3.1:k<5.5?3.6:k<6.5?4.4:3.2, ah=vid?3.8:3.5; float nw=max(1.,floor(vd.w/aw+.5)); vec2 c=vec2(vu.x/vd.w*nw,(vu.y-5.2)/ah)+floor(vec2(s*53.,fract(s*17.)*29.)); vec2 id=floor(c); vec3 tc3=vec3(c/cf,k);
+          vec3 foto=texture(uMuro,tc3).rgb, lz=texture(uVent,tc3).rgb; float lejos=clamp(max(fwidth(c).x,fwidth(c).y)*1.6-.3,0.,1.); float r=az(id+s*97.), viva=mix(step(.30,r)*(.55+.75*fract(r*7.3)),.62,lejos); if(fract(r*53.)>.988) viva*=step(.3,sin(t*9.+r*99.));
+          float cris=smoothstep(.10,.03,dot(foto,vec3(.33))); vec3 R=reflect(V,vn); float fr=.06+.60*pow(1.-max(-dot(V,vn),0.),4.); vec3 cielo=mix(vec3(.10,.065,.06),vec3(.020,.026,.055),smoothstep(0.,.5,R.y)); float pan=step(.62,ruido(vec2(atan(R.x,R.z)*9.,vp.y*.06+R.y*7.)+s*9.)); cielo+=pan*exp(-vp.y*.016)*mix(vec3(.9,.16,.30),vec3(.18,.45,1.),ruido(vec2(vp.y*.05,s*50.+t*.15)))*.55;
+          float enc=max(lz.r,max(lz.g,lz.b)); vec3 muro=foto*(1.-.92*smoothstep(.04,.3,enc))*luz*(vid?1.5:.95)*(.72+.28*abs(vn.x))*(.75+.5*ruido(vu*vec2(.12,.07)+s*40.)); muro+=cielo*fr*(vid?cris*1.5:cris*.6); vec3 calidez=mix(vec3(1.06,.95,.80),vec3(.90,.98,1.08),step(.6,fract(r*3.7)));
+          vec3 vidrio=lz*viva*calidez*(k<2.5?.50:.95);
+          if(bajo){ float pz=vu.x/4.6, pf=fract(pz), pi=az(vec2(floor(pz),s*77.)); float fx=fwidth(pz); float vt=smoothstep(.04-fx,.04+fx,pf)*smoothstep(.96+fx,.96-fx,pf)*step(.5,vu.y)*step(vu.y,3.7); vec3 tc=mix(vec3(1.,.80,.52),pi>.7?vec3(.55,.80,1.):vec3(1.,.93,.84),pi); float ey=vu.y-.5;
+            // Local real detrás del cristal: se desplaza con la mirada, como si tuviera fondo.
+            vec3 Ts=normalize(cross(vec3(0,1,0),vn)); vec3 rs=vec3(dot(V,Ts),V.y,max(-dot(V,vn),.12)); vec2 pq=vec2((pf-.5)*4.6,ey-1.5)+rs.xy/rs.z*1.7; vec2 tu=pq/vec2(7.4,4.4)+.5; tu=1.-abs(1.-mod(tu,2.)); float gx=max(fwidth(pq.x)/7.4,fwidth(pq.y)/4.4);
+            vec3 local=textureGrad(uTienda,vec3(tu,floor(az(vec2(floor(pz)*3.1,s*29.))*15.99)),vec2(min(gx,.2),0.),vec2(0.,min(gx,.2))).rgb; local=local*(.75+.9*local)*mix(vec3(1.),tc,.45); float est=.9+.45*smoothstep(1.6,3.1,ey);
+            col=mix(tono*.30*luz,local*est*(pi>.10?.95:.06)+cielo*fr*.9,vt); col*=1.-.7*smoothstep(.012+fx,.012,abs(pf-.5))*step(.5,vu.y)*step(vu.y,3.7);
+            float rot=step(3.95,vu.y)*step(vu.y,4.85)*step(.08,pf)*step(pf,.92); vec3 rc=pi<.33?vec3(1.,.13,.16):pi<.66?vec3(.16,.55,1.):vec3(1.,.70,.22); vec2 ru=vec2((pf-.08)/.84,1.-(floor(az(vec2(floor(pz)*7.3,s*13.))*13.99)+1.-(vu.y-3.95)/.9)/14.); float gr2=max(fwidth(vu.x)/4.6,fwidth(vu.y)/12.6); float le=textureGrad(uRotulo,ru,vec2(gr2,0.),vec2(0.,gr2)).r; bool caja=pi>.5; vec3 letra=caja?rc*1.9:vec3(1.35,1.28,1.15), base=caja?vec3(.020,.018,.024)+rc*.10:rc*.42; col=mix(col,mix(base,letra,le)+(caja?rc*.25*smoothstep(.0,.4,le)*.5:vec3(0.)),rot); }
+          else col=muro+vidrio;
         }
         gl_FragColor=vec4(bruma(col,dist,vp.y),1.);
         #include <tonemapping_fragment>
@@ -185,34 +193,13 @@ export class Ciudad {
     for (const [x, z] of [[-.6, -34], [7.6, 41], [-7, 118], [1, -112]] as const) vap.push([x, 0, z, 0]); this.bocas = vap.map(([x, , z]) => [x, z]);
     casas.forEach((c, i) => { if (c.a < 1945 && c.b < 1 && c.h > 16 && c.h < 75 && azar(i + 5) > .45) { let x = 0, z = 0; const n = c.p.length / 2; for (let k = 0; k < n; k++) { x -= c.p[k * 2]! / n; z += c.p[k * 2 + 1]! / n; } dep.push([x, c.h, z, azar(i) * 3]); } });
     serie('farola', far); serie('semaforo', sem); serie('hidrante', hid); serie('papelera', pap); serie('vapor', vap); serie('deposito', dep);
-    // Tráfico: la Séptima baja hacia el sur.
-    for (let i = 0; i < 20; i++) this.tabla.push({ x: [-6.1, -2.7, -6.1, -2.7, -6.2][i % 5]! + (azar(i) - .5) * .3, z: 285 - i * 25 + azar(i + 40) * 9, v: 6.5 + (i % 2) * 1.6, taxi: azar(i + 9) < .62 });
-    this.autos = serie('auto', this.tabla.map((a) => [a.x, 0, a.z, Math.PI])); this.letreros = serie('letrero', this.tabla.map((a) => [a.x, a.taxi ? 0 : -9, a.z, Math.PI])); this.autos.instanceMatrix.setUsage(DynamicDrawUsage); this.letreros.instanceMatrix.setUsage(DynamicDrawUsage);
-    const neg = [new Color(.012, .013, .016), new Color(.35, .36, .38), new Color(.05, .08, .16), new Color(.28, .02, .02)]; this.autos.instanceColor = new InstancedBufferAttribute(new Float32Array(this.tabla.flatMap((a, i) => (a.taxi ? new Color(.92, .50, .012) : neg[i % 4]!).toArray())), 3);
     this.caja = new Mesh(g.get('caja')!, mat); this.caja.castShadow = true; this.caja.visible = false;
     // Halos: farolas y semáforos fijos; faros y pilotos siguen a los autos.
-    const n = luces.length + this.tabla.length * 4, p = new Float32Array(n * 3), c = new Float32Array(n * 4); luces.forEach((l, i) => { p.set(l.slice(0, 3), i * 3); c.set([l[4], l[5], l[6], l[3]], i * 4); }); this.nBrillos = luces.length;
-    this.tabla.forEach((_, i) => { for (let k = 0; k < 4; k++) c.set(k < 2 ? [1, .85, .62, 1.1] : [1, .05, .03, .62], (luces.length + i * 4 + k) * 4); });
+    const n = luces.length + this.vida.autos.length * 4, p = new Float32Array(n * 3), c = new Float32Array(n * 4); luces.forEach((l, i) => { p.set(l.slice(0, 3), i * 3); c.set([l[4], l[5], l[6], l[3]], i * 4); }); this.nBrillos = luces.length;
+    this.vida.autos.forEach((_, i) => { for (let k = 0; k < 4; k++) c.set(k < 2 ? [1, .85, .62, 1.1] : [1, .05, .03, .62], (luces.length + i * 4 + k) * 4); });
     const b = new BufferGeometry(); b.setAttribute('position', new BufferAttribute(p, 3).setUsage(DynamicDrawUsage)); b.setAttribute('c', new BufferAttribute(c, 4));
     this.brillos = new Points(b, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { alto: this.altoPx }, vertexShader: 'attribute vec4 c; varying vec3 k; uniform float alto; void main(){ vec4 q=modelViewMatrix*vec4(position,1.); k=c.rgb*(.30+.5*exp(q.z*.02)); gl_Position=projectionMatrix*q; gl_Position.z-=.0006*gl_Position.w; gl_PointSize=min(420.,c.a*alto*projectionMatrix[1][1]/-q.z); }', fragmentShader: 'varying vec3 k; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=pow(max(0.,1.-d),3.)*.75+pow(max(0.,1.-d*3.2),2.)*.9; gl_FragColor=vec4(k*a,1.);\n#include <colorspace_fragment>\n}' }));
     this.brillos.frustumCulled = false; this.brillos.renderOrder = 5; this.grupo.add(this.brillos);
-  }
-  private personas!: InstancedMesh; private paraguas!: InstancedMesh; private paseo: { x: number; z: number; v: number; e: number; f: number }[] = [];
-  /** Peatones en las aceras y la plaza. Siempre a varios metros: bastan abrigo, piernas, cabeza y paraguas. */
-  private gente() {
-    const P: number[] = [], C: number[] = [], I: number[] = [];
-    const torno = (q: [number, number][], ex: number, ez: number, ox: number, c: [number, number, number], lados = 12) => { const o = P.length / 3; q.forEach(([r, y]) => { for (let i = 0; i <= lados; i++) { const a = i / lados * Math.PI * 2; P.push(ox + Math.cos(a) * r * ex, y, Math.sin(a) * r * ez); C.push(...c); } }); for (let j = 0; j < q.length - 1; j++) for (let i = 0; i < lados; i++) { const a = o + j * (lados + 1) + i, b = a + lados + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } };
-    const abrigo: [number, number, number] = [1, 1, 1], tela: [number, number, number] = [.10, .11, .15], piel: [number, number, number] = [.55, .38, .29];
-    torno([[.001, .0], [.055, .01], [.06, .10], [.07, .45], [.085, .82]], 1, 1.15, .085, tela, 8); torno([[.001, .0], [.055, .01], [.06, .10], [.07, .45], [.085, .82]], 1, 1.15, -.085, tela, 8);
-    torno([[.20, .62], [.215, .70], [.19, .95], [.185, 1.15], [.215, 1.36], [.19, 1.44], [.07, 1.50], [.055, 1.54]], 1, .62, 0, abrigo, 14); torno([[.001, 1.50], [.07, 1.53], [.095, 1.62], [.09, 1.71], [.05, 1.76], [.001, 1.775]], .9, 1.05, 0, piel, 12); torno([[.098, 1.64], [.10, 1.71], [.06, 1.775], [.001, 1.79]], .92, 1.07, 0, [.05, .035, .03], 12);
-    torno([[.055, .72], [.05, 1.05], [.07, 1.38]], 1, 1, .245, abrigo, 8); torno([[.055, .72], [.05, 1.05], [.07, 1.38]], 1, 1, -.245, abrigo, 8);
-    const cuerpo = (p: number[], c: number[], i: number[]) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(p, 3)); g.setAttribute('color', new Float32BufferAttribute(c, 3)); g.setIndex(i); g.computeVertexNormals(); return g; };
-    const g1 = cuerpo([...P], [...C], [...I]); P.length = C.length = I.length = 0;
-    torno([[.60, 1.90], [.50, 2.03], [.30, 2.13], [.02, 2.18], [.008, 2.25]], 1, 1, .12, abrigo, 8); torno([[.009, 1.12], [.009, 2.16]], 1, 1, .12, [.3, .3, .3], 5); const g2 = cuerpo([...P], [...C], [...I]);
-    const N = 110; for (let i = 0; i < N; i++) { const s = azar(i * 1.3) > .45 ? 1 : -1, z = azar(i * 3.7) * 330 - 190; this.paseo.push({ x: s > 0 ? 11 + azar(i * 5.1) * 4 : -10.6 - azar(i * 5.1) * 4.4, z, v: (azar(i + 7) > .5 ? 1 : -1) * (.8 + azar(i + 21) * .6), e: .93 + azar(i + 3) * .14, f: azar(i + 77) * 6 }); }
-    const m = new MeshStandardMaterial({ vertexColors: true, roughness: .8, side: 2, envMapIntensity: .55 }), ropa = ['#17191d', '#2b2f3a', '#5a2323', '#b9a98a', '#1d2f4a', '#3c3a36', '#7a7f86', '#0e0f12'], tapas = ['#0d0e11', '#0d0e11', '#8f1414', '#15181f', '#d8b21a', '#1a2c55'];
-    this.personas = new InstancedMesh(g1, m, N); this.paraguas = new InstancedMesh(g2, m, N); this.paseo.forEach((_, i) => { this.personas.setColorAt(i, new Color(ropa[i % 8])); this.paraguas.setColorAt(i, new Color(tapas[(i * 5) % 6])); });
-    for (const e of [this.personas, this.paraguas]) { e.frustumCulled = false; e.instanceMatrix.setUsage(DynamicDrawUsage); this.grupo.add(e); }
   }
   private bocas: [number, number][] = []; private altoPx = { value: 800 };
 
@@ -230,34 +217,27 @@ export class Ciudad {
 
   /** Dibuja los 16 carteles del atlas: retratos del robot y textos. `retrato` pinta la escena en la casilla pedida. */
   carteles(r: WebGLRenderer, retrato: ((n: number) => { escena: Scene; cam: PerspectiveCamera; fondo: Color }) | null, lienzo: HTMLCanvasElement) {
-    const antes = r.getRenderTarget(), al = r.getClearAlpha(), cl = r.getClearColor(new Color()), auto = r.autoClear, som = r.shadowMap.enabled; r.autoClear = false; r.shadowMap.enabled = false;
+    const antes = r.getRenderTarget(), al = r.getClearAlpha(), cl = r.getClearColor(new Color()), auto = r.autoClear; r.autoClear = false;
     const T = this.atlas; T.scissorTest = true; const casilla = (i: number) => { const x = (i % 4) * 512, y = Math.floor(i / 4) * 512; T.viewport.set(x, y, 512, 512); T.scissor.set(x, y, 512, 512); r.setRenderTarget(T); };
     if (retrato) for (let n = 0; n < 8; n++) { const q = retrato(n); casilla(n * 2 + (Math.floor(n / 2) % 2)); r.setClearColor(q.fondo, 1); r.clear(); r.render(q.escena, q.cam); }
     const tx = new CanvasTexture(lienzo); tx.colorSpace = SRGBColorSpace; const s = new Scene(), c = new PerspectiveCamera(), m = new ShaderMaterial({ depthTest: false, uniforms: { a: { value: tx }, n: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D a; uniform float n; varying vec2 u; void main(){ gl_FragColor=texture2D(a,vec2((u.x+mod(n,4.))*.25,1.-(floor(n/4.)+1.-u.y)*.5)); }' }); const q = new Mesh(new PlaneGeometry(2, 2), m); q.frustumCulled = false; s.add(q);
     for (let n = 0; n < 8; n++) { casilla(n * 2 + 1 - (Math.floor(n / 2) % 2)); m.uniforms['n']!.value = n; r.render(s, c); }
-    T.scissorTest = false; T.viewport.set(0, 0, 2048, 2048); T.scissor.set(0, 0, 2048, 2048); r.setRenderTarget(antes); r.setClearColor(cl, al); r.autoClear = auto; r.shadowMap.enabled = som; tx.dispose(); m.dispose();
+    T.scissorTest = false; T.viewport.set(0, 0, 2048, 2048); T.scissor.set(0, 0, 2048, 2048); r.setRenderTarget(antes); r.setClearColor(cl, al); r.autoClear = auto; tx.dispose(); m.dispose();
   }
 
   /** Sitúa la ciudad para que el robot, que no se mueve del origen, esté en `z` metros de la avenida. */
-  mover(t: number, dt: number, z: number, cam: Vector3) {
+  mover(t: number, dt: number, z: number, cam: Vector3, vista?: PerspectiveCamera) {
     this.t.value = t; this.grupo.position.set(-this.carril, 0, -z); this.desplaza.value.copy(cam); this.grupo.updateMatrixWorld();
     const p = this.brillos.geometry.attributes['position'] as BufferAttribute;
-    this.tabla.forEach((a, i) => {
-      a.z -= a.v * dt; if (a.z < z - 190) a.z += 420; else if (a.z > z + 240) a.z -= 420;
-      this.m.makeRotationY(Math.PI).setPosition(a.x, 0, a.z); this.autos.setMatrixAt(i, this.m); this.letreros.setMatrixAt(i, this.m.setPosition(a.x, a.taxi ? 0 : -9, a.z));
-      const o = this.nBrillos + i * 4; for (let k = 0; k < 4; k++) p.setXYZ(o + k, a.x + (k % 2 ? .6 : -.6), k < 2 ? .68 : .84, a.z + (k < 2 ? -2.5 : 2.48));
-    });
-    const Y = this.v.set(0, 1, 0).clone(); this.paseo.forEach((a, i) => {
-      a.z += a.v * dt; if (a.z < z - 190) a.z += 330; else if (a.z > z + 140) a.z -= 330; const paso = t * 7.2 * Math.abs(a.v) + a.f;
-      this.m.compose(this.v.set(a.x + Math.sin(t * .2 + a.f) * .3, Math.abs(Math.sin(paso)) * .035, a.z), this.q.setFromAxisAngle(Y, (a.v > 0 ? 0 : Math.PI) + Math.sin(paso) * .06), this.s.setScalar(a.e)); this.personas.setMatrixAt(i, this.m); if (azar(i + 13) > .62) this.m.scale(this.s.setScalar(0)); this.paraguas.setMatrixAt(i, this.m);
-    }); this.s.setScalar(1); this.personas.instanceMatrix.needsUpdate = this.paraguas.instanceMatrix.needsUpdate = true;
-    p.needsUpdate = true; this.autos.instanceMatrix.needsUpdate = true; this.letreros.instanceMatrix.needsUpdate = true;
+    this.vida.mover(t, dt, z, vista, -this.carril); this.vida.autos.forEach((a, i) => { for (let k = 0; k < 4; k++) this.vida.faros(a, k, p, this.nBrillos + i * 4 + k); }); p.needsUpdate = true;
   }
 
   /** La luz que la calle deja sobre el robot, fotografiada una vez desde donde está parado. */
-  iluminar(r: WebGLRenderer) {
-    const padre = this.grupo.parent, s = new Scene(), pm = new PMREMGenerator(r), v = this.grupo.visible; this.grupo.visible = true; this.lluvia.visible = false; s.add(this.grupo); this.mover(3, 0, 0, new Vector3());
-    this.entorno = pm.fromScene(s, 0, .3, 1100, { position: new Vector3(0, 1.3, 0) }).texture; pm.dispose(); this.lluvia.visible = true; this.grupo.visible = v; padre?.add(this.grupo);
+  iluminar(s: Scene, pm: PMREMGenerator) {
+    // La misma escena con las luces a cero y sin el robot: reutiliza los sombreadores ya compilados.
+    const ver = s.children.map((o) => o.visible), luz = s.children.map((o) => (o instanceof Light ? o.intensity : 0)), ei = s.environmentIntensity; s.environmentIntensity = 0;
+    for (const o of s.children) if (o instanceof Light) o.intensity = 0; else o.visible = o === this.grupo; this.lluvia.visible = false; this.mover(3, 0, 0, new Vector3());
+    this.entorno = pm.fromScene(s, 0, .3, 1100, { position: new Vector3(0, 1.3, 0) }).texture; this.lluvia.visible = true; s.environmentIntensity = ei; s.children.forEach((o, i) => { o.visible = ver[i]!; if (o instanceof Light) o.intensity = luz[i]!; });
   }
 
   /** Reflejo en el asfalto: la misma vista con el mundo cabeza abajo. */

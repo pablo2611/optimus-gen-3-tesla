@@ -17,8 +17,8 @@ const COLORES: [string, RegExp][] = [['#b3121d', /\broj[oa]|\bred\b/], ['#173f9e
 
 /** Responde sin internet: reconoce temas, movimientos y colores. */
 export function local(t: string, l: Idioma): Respuesta & { clave: Clave } {
-  const q = plano(t).replace(/[¿?¡!.,]/g, ' ').trim(), R = TEXTOS[l].charla.respuestas; const color = COLORES.find(([, r]) => r.test(q))?.[0], accion = ORDENES.find(([, r]) => r.test(q))?.[0];
-  const clave: Clave = color || accion ? 'accion' : TEMAS.find(([, r]) => r.test(q))?.[0] ?? 'nose';
+  const q = plano(t).replace(/[¿?¡!.,]/g, ' ').trim(), R = TEXTOS[l].charla.respuestas; const color = COLORES.find(([, r]) => r.test(q))?.[0], pide = ORDENES.find(([, r]) => r.test(q))?.[0];
+  const clave: Clave = color || pide ? 'accion' : TEMAS.find(([, r]) => r.test(q))?.[0] ?? 'nose', accion = pide ?? (clave === 'hola' ? 'saludar' : undefined); // al «hola» responde también con la mano
   return { texto: R[clave], clave, ...(accion ? { accion } : {}), ...(color ? { color } : {}) };
 }
 
@@ -67,6 +67,6 @@ export class Charla {
   }
   private async voz(l: Idioma, t: string, directo: boolean) {
     if (!this.audio.activo) return; try { const q = directo ? await this.pide('tts', pedidoVoz(l, t), true) : await this.pide('voz', { idioma: l, texto: t }, false); if (!q.ok) throw new Error('voz'); await this.audio.tocar(await q.arrayBuffer()); }
-    catch { if (!('speechSynthesis' in window)) return; const s = new SpeechSynthesisUtterance(t); s.lang = l === 'es' ? 'es-US' : 'en-US'; speechSynthesis.cancel(); speechSynthesis.speak(s); }
+    catch { if (!('speechSynthesis' in window)) return; const s = new SpeechSynthesisUtterance(t); s.lang = l === 'es' ? 'es-US' : 'en-US'; s.pitch = .55; speechSynthesis.cancel(); speechSynthesis.speak(s); }
   }
 }

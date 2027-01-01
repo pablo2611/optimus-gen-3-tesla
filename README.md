@@ -6,7 +6,7 @@
 
 **Conoce al humanoide, ármalo pieza por pieza, míralo correr por Times Square y habla con él.**
 
-Un robot de 153 piezas modelado en Blender. Contesta con Grok, la IA de xAI. Con narración en español e inglés.
+Un robot de 153 piezas modelado en Blender. Contesta con Grok, la IA de xAI. Con narración en español e inglés, y voz propia para el robot.
 
 **[Abrir la experiencia ↗](https://pablo2611.github.io/optimus-gen-3-tesla/?lang=es)**
 
@@ -30,7 +30,7 @@ Un robot de 153 piezas modelado en Blender. Contesta con Grok, la IA de xAI. Con
 - **Pies:** la punta se dobla y la suela siente el peso.
 - **Brazos y manos:** los motores viven en el antebrazo y tiran de los dedos con cables. Puedes cerrar la mano tú.
 - **Cabeza:** cámaras, computadora y visor.
-- **Times Square:** corre a unos 8 km/h entre edificios con su forma y altura reales.
+- **Times Square:** corre a unos 8 km/h entre edificios con su forma y altura reales, con taxis, autobuses y gente caminando.
 - **Lo que sabe hacer:** correr, bailar, kung fu, cargar cajas y saludar.
 - **Conversación:** pregúntale algo o dale una orden, escrita o por voz.
 - **Taller:** elige color, acabado y luz del visor, sepáralo y toca cualquier pieza para saber qué es.
@@ -101,10 +101,12 @@ El modelo y el motor ya vienen compilados. Solo hace falta esto para cambiarlos:
 | --- | --- | --- |
 | `npm run modelo` | Reconstruye el robot y lo exporta | Blender abierto con su servidor MCP en el puerto 9876 |
 | `npm run wasm` | Compila el motor de movimiento | Rust con `wasm32-unknown-unknown` |
-| `npm run calle` | Reconstruye el taxi y el mobiliario de la calle | Blender, igual que arriba |
+| `npm run calle` | Reconstruye el mobiliario de la calle | Blender, igual que arriba |
 | `npm run ciudad` | Vuelve a descargar los edificios de Times Square | Internet |
 | `npm test` | Revisa modelo, textos, audios, motor y servidor | Node.js |
 | `npm run test:rust` | Prueba el motor de movimiento | Rust con `wasm32-wasip1` |
 | `npm run publicar` | Compila y sube la página a `gh-pages` | Permiso de escritura en el repo |
+
+Los coches, las personas y las fachadas son recursos públicos; [aquí están sus autores](docs/FUENTES.md#times-square).
 
 Hecho por Pablo Sánchez.

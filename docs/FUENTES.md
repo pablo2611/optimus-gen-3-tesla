@@ -15,13 +15,38 @@ Tesla no ha publicado una ficha técnica oficial del Gen 3. Esto es lo que usa l
 
 El número de celdas, los tornillos, los soportes y el recorrido de los cables son una interpretación. No reproducen planos de Tesla.
 
-## Modelo
+## El robot
 
-Modelado desde cero en Blender con código. Las [búsquedas de CGTrader](https://www.cgtrader.com/search?keywords=Optimus+Gen+3+%7C+Tesla) sirvieron solo como referencia visual; no se descargó ni se usó ningún modelo de terceros.
+Modelado desde cero en Blender con código. Las [búsquedas de CGTrader](https://www.cgtrader.com/search?keywords=Optimus+Gen+3+%7C+Tesla) sirvieron solo como referencia visual; no se descargó ni se usó ningún modelo de terceros para el robot.
 
 ## Times Square
 
-Planta y altura de los edificios: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) y [NYC Open Data](https://data.cityofnewyork.us/). Las fachadas, los carteles, el tráfico y los peatones son inventados.
+Planta y altura de los edificios: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) y [NYC Open Data](https://data.cityofnewyork.us/). Los carteles y los nombres de las tiendas son inventados.
+
+### Coches
+
+Modelos públicos con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). En Blender les quitamos polígonos, horneamos su pintura en una sola textura y cambiamos algunos colores. La patrulla no lleva escudos.
+
+| Coche | Modelo original | Autor |
+| --- | --- | --- |
+| Taxi | [2001 Crown Victoria Taxi Game Prop](https://sketchfab.com/3d-models/2429a825ff1646568e8e6e1453f9c501) | 8sianDude |
+| Patrulla | [NYPD Chevrolet Impala](https://sketchfab.com/3d-models/3163530e1c434fbeb23ad58db4cab882) | alban |
+| Sedán | [Generic sedan 2010](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6) | Daniel Zhabotinsky |
+| Camioneta | [Generic SUV](https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d) | Daniel Zhabotinsky |
+| Camión | [Light Box Truck](https://sketchfab.com/3d-models/cbc508a5ad424d79b2f2c8a3de7e1cd3) | Daniel Zhabotinsky |
+| Ambulancia | [Shvan '92 Ambulance](https://sketchfab.com/3d-models/shvan-92-ambulance-low-poly-model-2856dd3c61f940909dced9a5c0379484) | Daniel Zhabotinsky |
+| Autobús | [Generic Town Bus](https://sketchfab.com/3d-models/generic-town-bus-14fe03d792914d51b6c6250b393c44fd) | own.guest |
+| Furgón | [Mercedes Benz Sprinter 2006](https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73) | Max |
+
+### Personas
+
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, licencia MIT. Trece personajes con su forma de caminar. Los paraguas son nuestros.
+
+### Edificios y tiendas
+
+Fachadas de [ambientCG](https://ambientcg.com/) e interiores de tienda de [Poly Haven](https://polyhaven.com/hdris), de dominio público (CC0).
+
+El texto de las licencias viaja con los archivos en [`LICENCIAS.txt`](../public/modelo/LICENCIAS.txt).
 
 ## Conversación
 
@@ -29,7 +54,7 @@ Planta y altura de los edificios: © colaboradores de [OpenStreetMap](https://ww
 
 ## Sonido
 
-Voces y música generadas con Artlist. Los golpes de encaje se sintetizan en el navegador.
+Voces y música generadas con Artlist: una voz para la narradora y otra, con timbre de máquina, para el robot. Los golpes de encaje se sintetizan en el navegador.
 
 ## Tipografía
 

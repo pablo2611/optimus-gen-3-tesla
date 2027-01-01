@@ -1,4 +1,4 @@
-import { Color, DirectionalLight, HemisphereLight, LineBasicMaterial, LineSegments, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShadowMaterial, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Texture } from 'three';
+import { Color, DirectionalLight, HemisphereLight, LineBasicMaterial, LineSegments, BufferGeometry, type Object3D, Float32BufferAttribute, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, Scene, ShadowMaterial, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Texture } from 'three';
 import type { Rig, Pieza } from './rig.ts';
 import type { Ciudad } from './ciudad.ts';
 import type { Id } from './textos.ts';
@@ -26,12 +26,14 @@ export class Escena {
   readonly r: WebGLRenderer; readonly s = new Scene(); readonly cam = new PerspectiveCamera(28, 1, .05, 30);
   private hemi = new HemisphereLight(0xffffff, 0x888888, .9); private sol = new DirectionalLight(0xffffff, 2.5); private contra = new DirectionalLight(0xffffff, 1.1);
   private sombra = new ShadowMaterial({ opacity: .3 }); private marcas: LineSegments; private rayo = new Raycaster();
+  /** Un solo generador de reflejos para el estudio y la calle: así sus sombreadores se compilan una vez. */
+  readonly pm: PMREMGenerator;
   ciudad: Ciudad | null = null; enCalle = false; private estudioEnv: Texture; private nada = new WebGLRenderTarget(1, 1); private piso0: Mesh;
   private dprs = [1, 1]; private get dpr() { return this.dprs[this.enCalle ? 1 : 0]!; } private lentos = 0; private cuadros = 0; private acum = 0; ancho = 1; alto = 1; movil = false;
   constructor(lienzo: HTMLCanvasElement) {
     this.r = new WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.r.toneMapping = NeutralToneMapping; this.r.toneMappingExposure = 1.02; this.r.shadowMap.enabled = true; this.r.shadowMap.type = PCFShadowMap; this.r.setClearAlpha(0);
-    this.s.environment = this.estudioEnv = this.estudio(); this.s.environmentIntensity = .85;
+    this.pm = new PMREMGenerator(this.r); this.s.environment = this.estudioEnv = this.estudio(); this.s.environmentIntensity = .85;
     this.sol.position.set(-1.9, 3.6, 2.7); this.sol.target.position.set(0, .8, 0); this.sol.castShadow = true; this.sol.shadow.mapSize.set(2048, 2048);
     const c = this.sol.shadow.camera; c.left = -1.5; c.right = 1.5; c.top = 1.6; c.bottom = -1.5; c.near = .5; c.far = 9; this.sol.shadow.bias = -.0004; this.sol.shadow.normalBias = .004; this.sol.shadow.radius = 5;
     this.contra.position.set(2.4, 2.2, -2.6); this.s.add(this.hemi, this.sol, this.sol.target, this.contra);
@@ -47,7 +49,13 @@ export class Escena {
     const s = new Scene(); s.background = new Color(.20, .205, .215); const geo = new PlaneGeometry(1, 1);
     const caja = (x: number, y: number, z: number, w: number, h: number, i: number) => { const m = new Mesh(geo, new MeshBasicMaterial({ color: new Color(i, i, i * 1.01), side: 2 })); m.position.set(x, y, z); m.scale.set(w, h, 1); m.lookAt(0, 0, 0); s.add(m); };
     caja(0, 6, 1, 6, 5, 5); caja(-6, 1.5, 3, 1.5, 7, 9); caja(6, 2, 1.5, 2.6, 5, 4.5); caja(3, 1, -6, 1.1, 7, 8); caja(-4, 2, -5, 3, 3, 2.5); caja(1.6, .4, 7, 1.0, 5, 3); caja(0, -6, 0, 12, 12, .45);
-    const pm = new PMREMGenerator(this.r), t = pm.fromScene(s, .025).texture; pm.dispose(); return t;
+    return this.pm.fromScene(s, .025).texture;
+  }
+  /** Manda compilar a la vez todos los sombreadores, para el reflejo y para la pantalla. De uno en uno, la primera visita tardaba el doble. */
+  async compilar(rig: Rig, ciudad: Ciudad) {
+    const sin = (q: Object3D, f: () => void) => { const p = q.parent!; p.remove(q); f(); p.add(q); }, v = ciudad.grupo.visible; ciudad.grupo.visible = true;
+    const reflejo = () => { this.r.setRenderTarget(this.nada); sin(rig.malla, () => this.r.compile(this.s, this.cam)); this.r.setRenderTarget(null); };
+    reflejo(); sin(rig.ligera, () => this.r.compile(this.s, this.cam)); await this.r.compileAsync(rig.malla, this.cam, this.s); ciudad.grupo.visible = v;
   }
   medir() { this.ancho = innerWidth; this.alto = innerHeight; this.movil = this.ancho < 820; this.r.setPixelRatio(this.dpr); this.r.setSize(this.ancho, this.alto, false); this.cam.aspect = this.ancho / this.alto; }
   /** Cambia entre el estudio y la calle: luces, reflejos y fondo. */

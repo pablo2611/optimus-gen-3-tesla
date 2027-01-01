@@ -4,6 +4,7 @@ import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
+import { gunzipSync } from 'node:zlib';
 import { TEXTOS, IDS, nombrePieza } from '../src/textos.ts';
 import { historia } from '../src/plantilla.ts';
 import { crear } from '../scripts/servidor.mjs';
@@ -39,7 +40,7 @@ test('las etiquetas apuntan a piezas reales y todas tienen nombre', () => {
   for (const p of n) assert.notEqual(nombrePieza(p, TEXTOS.es), p);
   assert.equal(nombrePieza('motor_cadera_lado_L', TEXTOS.es), TEXTOS.es.nombres.motor_cadera_lado);
 });
-test('hay una voz grabada por capítulo y por respuesta, en los dos idiomas', () => { for (const l of ['es', 'en']) for (const n of [...IDS, ...Object.keys(TEXTOS.es.charla.respuestas).map((k) => `r-${k}`)]) assert.ok(existsSync(`public/audio/${l}-${n}.mp3`), `${l}-${n}`); });
+test('hay una voz grabada por capítulo, por movimiento y por respuesta, en los dos idiomas', () => { for (const l of ['es', 'en']) for (const n of [...IDS.filter((i) => i !== 'hace'), ...TEXTOS.es.hazanas.map((h) => `h-${h.id}`), ...Object.keys(TEXTOS.es.charla.respuestas).map((k) => `r-${k}`)]) assert.ok(existsSync(`public/audio/${l}-${n}.mp3`), `${l}-${n}`); });
 test('la página tiene un solo h1', () => { assert.equal(historia('es').match(/<h1/g).length, 1); assert.equal(historia('en').match(/<section/g).length, IDS.length); });
 test('el motor de WebAssembly mueve una pieza hasta su sitio', async () => {
   const { instance: { exports: x } } = await WebAssembly.instantiate(readFileSync('public/modelo/motor.wasm'));
@@ -56,6 +57,11 @@ test('el servidor comprime, valida y no sale de su carpeta', async (t) => {
 
 test('la versión ligera tiene las mismas piezas que la completa', () => {
   const b = readFileSync('public/modelo/optimus-ligero.glb'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); assert.deepEqual(new Set(g.nodes.map((n) => n.name)), new Set(gltf.nodes.map((n) => n.name)));
+});
+test('los coches y las personas de la calle llegan completos y con su licencia', () => {
+  const b = readFileSync('public/modelo/trafico.glb'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); assert.deepEqual(g.nodes.map((n) => n.name).sort(), ['ambulancia', 'bus', 'camion', 'furgon', 'patrulla', 'sedan', 'suv', 'taxi']);
+  const d = gunzipSync(readFileSync('public/modelo/gente.bin')), n = d.readUInt32LE(0), c = JSON.parse(d.subarray(4, 4 + n).toString('utf8')); assert.equal(c.length, 13); assert.equal(d.length, 4 + n + c.reduce((s, p) => s + p.t * 2 + p.n * 4 + p.n * 16 * 8, 0));
+  const l = readFileSync('public/modelo/LICENCIAS.txt', 'utf8'); for (const k of ['8sianDude', 'alban', 'Daniel Zhabotinsky', 'own.guest', 'Max', 'MIT License']) { assert.ok(l.includes(k), k); if (k !== 'MIT License') for (const i of ['es', 'en']) assert.ok(TEXTOS[i].fuentes.filas.some((f) => f[3] === k), `${i} ${k}`); }
 });
 test('Times Square trae edificios cerrados, con altura y su fuente', () => {
   const c = JSON.parse(readFileSync('public/modelo/times-square.json', 'utf8')); assert.ok(c.edificios.length >= 250); assert.match(c.fuente, /OpenStreetMap/); assert.ok(c.edificios.some((e) => e.n === 'One Times Square'));

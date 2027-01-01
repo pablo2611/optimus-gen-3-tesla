@@ -24,7 +24,9 @@ El color y el acabado van en los vértices. Por eso el modelo no usa texturas y 
 
 ## Times Square
 
-`scripts/ciudad.mjs` descarga la planta y la altura de los edificios de OpenStreetMap y NYC Open Data, y guarda `public/modelo/times-square.json`. `src/ciudad.ts` los levanta y añade ventanas, pantallas, lluvia, tráfico y peatones. Esos detalles son inventados; la forma y la altura de los edificios, no.
+`scripts/ciudad.mjs` descarga la planta y la altura de los edificios de OpenStreetMap y NYC Open Data, y guarda `public/modelo/times-square.json`. `src/ciudad.ts` los levanta y añade fachadas fotografiadas, tiendas con fondo, pantallas y lluvia.
+
+`src/vida.ts` mueve 24 coches y hasta 132 personas. Cada modelo se dibuja una sola vez por instancias, y la forma de caminar va en una textura que lee la tarjeta gráfica. Los archivos se preparan en Blender con `blender/trafico.py`, `blender/gente.py` y `blender/atlas.py`.
 
 El suelo mojado refleja una copia ligera del robot (`optimus-ligero.glb`), que también proyecta las sombras.
 
@@ -34,6 +36,10 @@ El suelo mojado refleja una copia ligera del robot (`optimus-ligero.glb`), que t
 
 Si no hay clave, `src/charla.ts` reconoce las preguntas comunes y usa voces grabadas.
 
+## Voz y movimiento
+
+En el modo automático con sonido, cada capítulo dura lo que dura su grabación, y espera si la frase no ha terminado. Los gestos caen en el punto donde la voz los nombra. Solo la voz del robot mueve sus manos y la luz del visor. Si cambias una grabación, revisa `ANIOS` y los avances de cada gesto en `src/main.ts`.
+
 ## Página
 
 | Archivo | Qué hace |
@@ -41,7 +47,8 @@ Si no hay clave, `src/charla.ts` reconoce las preguntas comunes y usa voces grab
 | `src/main.ts` | Traduce el scroll a capítulo y avance, y coordina todo |
 | `src/escena.ts` | Cámara, luces, sombras y nitidez según el equipo |
 | `src/rig.ts` | Carga del modelo y postura del cuerpo |
-| `src/ciudad.ts` | Times Square |
+| `src/ciudad.ts` | Times Square: edificios, tiendas, pantallas y suelo |
+| `src/vida.ts` | Coches y personas |
 | `src/efectos.ts` | Chispas y ondas |
 | `src/material.ts` | Color, acabado y radiografía |
 | `src/charla.ts` | Conversación, micrófono y voz |
@@ -49,6 +56,8 @@ Si no hay clave, `src/charla.ts` reconoce las preguntas comunes y usa voces grab
 | `src/textos.ts` | Todo el texto en español e inglés |
 | `src/plantilla.ts` | HTML de los capítulos, común a la compilación y al navegador |
 | `scripts/servidor.mjs` | Servidor de producción en Node, sin dependencias |
+
+Al abrir, `compilar` prepara todos los sombreadores a la vez; de uno en uno, la primera visita tardaba mucho más.
 
 El español se escribe en el HTML al compilar. La página se puede leer aunque falle el 3D.
 
