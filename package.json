@@ -1,11 +1,11 @@
 {
   "name": "optimus-gen-3-tesla",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Optimus Gen 3 | Tesla: un humanoide modelado en Blender que se arma pieza por pieza con el scroll.",
+  "description": "Optimus Gen 3 | Tesla: un humanoide modelado en Blender que se arma con el scroll, corre por Times Square y conversa con Grok.",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "vite",
@@ -15,7 +15,9 @@
     "start": "node scripts/servidor.mjs",
     "publicar": "node scripts/publicar.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:rust": "node scripts/probar-rust.mjs"
+    "test:rust": "node scripts/probar-rust.mjs",
+    "ciudad": "node scripts/ciudad.mjs",
+    "calle": "node scripts/blender-mcp.mjs blender/base.py blender/calle.py blender/exportar_calle.py"
   },
   "dependencies": {
     "@fontsource-variable/hubot-sans": "^6.0.3",

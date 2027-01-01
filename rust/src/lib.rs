@@ -3,7 +3,8 @@
 //! Tres sistemas, sin dependencias y sin reservar memoria:
 //! 1. `muelles`: cada pieza es un resorte amortiguado que viaja hasta su sitio.
 //! 2. `pierna`: cinemática inversa de dos huesos (cadera, rodilla, tobillo y punta).
-//! 3. `marcha`: genera la postura completa al quedarse de pie, agacharse o caminar.
+//! 3. `marcha` y `carrera`: postura completa al quedarse de pie, agacharse, caminar o correr.
+//! 4. `apoyar`: lleva cada pie a un punto dado, para bailar, patear o levantar peso sin patinar.
 //!
 //! JavaScript lee y escribe los búferes directamente en la memoria de WebAssembly.
 
@@ -23,6 +24,7 @@ unsafe impl<T> Sync for Mem<T> {}
 static META: Mem<[f32; MAX]> = Mem(UnsafeCell::new([0.0; MAX]));
 static POS: Mem<[f32; MAX]> = Mem(UnsafeCell::new([0.0; MAX]));
 static VEL: Mem<[f32; MAX]> = Mem(UnsafeCell::new([0.0; MAX]));
+static PIES: Mem<[f32; 10]> = Mem(UnsafeCell::new([0.0; 10]));
 static SALIDA: Mem<[f32; POSTURA]> = Mem(UnsafeCell::new([0.0; POSTURA]));
 
 #[no_mangle]
@@ -33,6 +35,9 @@ pub extern "C" fn posiciones() -> *mut f32 { POS.0.get().cast() }
 pub extern "C" fn velocidades() -> *mut f32 { VEL.0.get().cast() }
 #[no_mangle]
 pub extern "C" fn postura() -> *mut f32 { SALIDA.0.get().cast() }
+/// Entrada de `apoyar`: bajada y vaivén de la pelvis; luego adelante, alto, lado y cabeceo de cada pie.
+#[no_mangle]
+pub extern "C" fn pies() -> *mut f32 { PIES.0.get().cast() }
 
 fn suave(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
@@ -139,6 +144,89 @@ pub extern "C" fn marcha(t: f32, camina: f32, agacha: f32, vivo: f32, zancada: f
     unsafe { *SALIDA.0.get() = calcular(t, camina, agacha, vivo, zancada) };
 }
 
+/// Parte del ciclo de carrera en que cada pie toca el suelo. Menos de 0,5 deja un instante en el aire.
+const APOYO: f32 = 0.36;
+/// Ciclos por segundo y metros por ciclo: juntos dan unos 8 km/h.
+pub const RITMO: f32 = 1.32;
+pub const AVANCE: f32 = 1.70;
+
+/// Pie en carrera: (adelante, alto, cabeceo). En el apoyo retrocede justo a la velocidad del suelo.
+fn pie_carrera(fase: f32) -> (f32, f32, f32) {
+    let f = fase.rem_euclid(1.0);
+    let medio = AVANCE * APOYO * 0.5;
+    if f < APOYO {
+        let t = f / APOYO;
+        (medio * (1.0 - 2.0 * t) + 0.02, 0.0, 0.50 * suave(0.60, 1.0, t))
+    } else {
+        let t = (f - APOYO) / (1.0 - APOYO);
+        // Hermite: sale y entra con la velocidad del suelo para que el pie no dé tirones.
+        let v = -AVANCE * (1.0 - APOYO) * 0.55;
+        let (t2, t3) = (t * t, t * t * t);
+        let x = -medio * (2.0 * t3 - 3.0 * t2 + 1.0) + v * (t3 - 2.0 * t2 + t) + medio * (3.0 * t2 - 2.0 * t3) + v * (t3 - t2);
+        (x + 0.02, 0.30 * (PI * t.powf(0.80)).sin().max(0.0), 0.50 * (1.0 - suave(0.0, 0.25, t)) + 1.05 * (PI * (t * 1.25).min(1.0)).sin())
+    }
+}
+
+/// Postura de carrera en la fase dada (en ciclos).
+pub fn correr(fase: f32) -> [f32; POSTURA] {
+    let mut o = [0.0; POSTURA];
+    let w = fase * 2.0 * PI;
+    let largo = MUSLO + TIBIA;
+    // Un rebote por paso: lo más bajo a mitad del apoyo, lo más alto en el vuelo.
+    let baja = 0.108 + 0.026 * (2.0 * (w - PI * APOYO)).cos();
+    let vaiven = 0.012 * (w - PI * APOYO).cos();
+    o[0] = -baja;
+    o[1] = vaiven;
+    for lado in 0..2 {
+        let (x, alto, cabeceo) = pie_carrera(fase + 0.5 * lado as f32);
+        let (c, r, tob, ap) = pierna(x, largo - baja - alto - 0.05 * suave(0.0, 0.5, cabeceo), -vaiven);
+        let b = 3 + lado * 6;
+        o[b] = c;
+        o[b + 1] = r;
+        o[b + 2] = tob - cabeceo;
+        o[b + 3] = ap;
+        o[b + 4] = cabeceo * 0.8 * (1.0 - suave(0.0, 0.14, alto));
+        let s = if lado == 0 { 1.0 } else { -1.0 };
+        o[b + 5] = 0.10 - 0.66 * (w - 0.3).cos() * s * -1.0;
+    }
+    o[15] = 1.42;
+    o[16] = 0.17;
+    o[17] = 0.16 * (w - 0.3).cos();
+    o[18] = -0.13;
+    o[19] = -0.10 * (w - 0.3).cos();
+    o[20] = fase.rem_euclid(1.0);
+    o
+}
+
+/// Mezcla la carrera sobre la postura que ya calculó `marcha`.
+#[no_mangle]
+pub extern "C" fn carrera(fase: f32, corre: f32) {
+    let c = corre.clamp(0.0, 1.0);
+    let meta = correr(fase);
+    let o = unsafe { &mut *SALIDA.0.get() };
+    for i in 0..POSTURA { o[i] += (meta[i] - o[i]) * c; }
+}
+
+/// Lleva los pies a los puntos de `PIES`, con la fuerza `peso` de 0 a 1.
+#[no_mangle]
+pub extern "C" fn apoyar(peso: f32) {
+    let k = peso.clamp(0.0, 1.0);
+    let (p, o) = unsafe { (&*PIES.0.get(), &mut *SALIDA.0.get()) };
+    let mut pon = |i: usize, v: f32| o[i] += (v - o[i]) * k;
+    pon(0, -p[0]);
+    pon(1, p[1]);
+    for lado in 0..2 {
+        let q = &p[2 + lado * 4..6 + lado * 4];
+        let (c, r, t, a) = pierna(q[0], MUSLO + TIBIA - p[0] - q[1], q[2] - p[1]);
+        let b = 3 + lado * 6;
+        pon(b, c);
+        pon(b + 1, r);
+        pon(b + 2, t - q[3]);
+        pon(b + 3, a);
+        pon(b + 4, if q[1] < 0.05 { q[3].max(0.0) * 0.85 } else { 0.0 });
+    }
+}
+
 /// Cierre de un dedo: los cables mueven primero el nudillo y luego las falanges.
 #[no_mangle]
 pub extern "C" fn tendon(cierre: f32, falange: u32) -> f32 {
@@ -181,6 +269,47 @@ mod tests {
     fn la_suela_queda_plana_al_apoyar() {
         let (c, r, t, _) = pierna(0.12, 0.76, 0.0);
         assert!((c - r + t).abs() < 1e-5);
+    }
+
+    #[test]
+    fn la_carrera_tiene_vuelo_y_no_patina() {
+        let mut aire = 0;
+        for i in 0..200 {
+            let f = i as f32 / 200.0;
+            let (a, b) = (pie_carrera(f), pie_carrera(f + 0.5));
+            if a.1 > 0.0 && b.1 > 0.0 { aire += 1; }
+            if f + 0.005 < APOYO {
+                // Apoyado, el pie retrocede lo mismo que avanza el robot.
+                let v = (pie_carrera(f + 0.005).0 - a.0) / 0.005;
+                assert!((v + AVANCE).abs() < 0.01, "{v}");
+            }
+            let o = correr(f);
+            assert!(o[4] >= 0.0 && o[10] >= 0.0 && o.iter().all(|v| v.is_finite()));
+        }
+        assert!(aire > 30 && aire < 90, "{aire}");
+        let kmh = RITMO * AVANCE * 3.6;
+        assert!((kmh - 8.0).abs() < 0.2, "{kmh}");
+    }
+
+    #[test]
+    fn la_carrera_es_continua() {
+        let mut antes = correr(0.0);
+        for i in 1..=400 {
+            let o = correr(i as f32 / 400.0);
+            for k in 0..20 { assert!((o[k] - antes[k]).abs() < 0.09, "campo {k} en {i}: {} -> {}", antes[k], o[k]); }
+            antes = o;
+        }
+    }
+
+    #[test]
+    fn apoyar_deja_el_pie_en_su_punto() {
+        unsafe { *PIES.0.get() = [0.15, 0.0, 0.2, 0.0, 0.0, 0.0, -0.2, 0.1, 0.0, 0.0]; }
+        apoyar(1.0);
+        let o = unsafe { &*SALIDA.0.get() };
+        let (x, y) = directa(o[3], o[4]);
+        assert!((x - 0.2).abs() < 1e-3 && (y - (MUSLO + TIBIA - 0.15)).abs() < 1e-3);
+        let (x, y) = directa(o[9], o[10]);
+        assert!((x + 0.2).abs() < 1e-3 && (y - (MUSLO + TIBIA - 0.25)).abs() < 1e-3);
     }
 
     #[test]

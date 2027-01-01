@@ -11,16 +11,19 @@
 <link rel="icon" href="./icono.svg" type="image/svg+xml">
 </head>
 <body>
-<a class="saltar" href="#pecho" data-t="saltar"></a>
-<div id="fondo" aria-hidden="true"><div id="palabras"></div></div>
+<a class="saltar" href="#modelo" data-t="saltar"></a>
+<div id="fondo" aria-hidden="true"><div id="onda"></div><div id="palabras"></div></div>
 <canvas id="lienzo" aria-hidden="true"></canvas>
+<div id="cortina" aria-hidden="true"></div>
 <svg id="lineas" aria-hidden="true"></svg><div id="marcas" aria-hidden="true"></div>
 <header>
   <div class="mandos">
     <button type="button" id="auto" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M6 4l10 6-10 6z"/><path class="pausa" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg><span></span></button>
     <button type="button" id="sonido" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3L10.5 4v12L6 12.5H3z"/><path class="ondas" d="M13 7.2a4 4 0 010 5.6M15.2 5a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path class="mudo" d="M13 8l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span></span></button>
+    <button type="button" id="pintar" aria-expanded="false" aria-controls="panel"><i></i><span></span></button>
     <button type="button" id="idioma"></button>
   </div>
+  <div id="panel" hidden></div>
 </header>
 <nav id="partes"></nav>
 <p id="carga" role="status"></p>

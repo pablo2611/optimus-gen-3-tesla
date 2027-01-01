@@ -4,6 +4,7 @@ export class Audio3 {
   private cx: AudioContext | null = null; private musica!: GainNode; private voz!: GainNode; private golpe!: GainNode;
   private pistas: GainNode[] = []; private bufs = new Map<string, Promise<AudioBuffer>>(); private sonando: AudioBufferSourceNode | null = null;
   private ultimo = 0; private ruido!: AudioBuffer; private turno = 0;
+  private medida!: AnalyserNode; private onda = new Uint8Array(256);
   activo = false; hablando = false; alTerminar: () => void = () => {};
   constructor(private base: string) {}
 
@@ -18,7 +19,7 @@ export class Audio3 {
     if (si && !this.cx) {
       const c = (this.cx = new AudioContext()); const sal = c.createDynamicsCompressor(); sal.connect(c.destination);
       const g = (v: number) => { const n = c.createGain(); n.gain.value = v; n.connect(sal); return n; };
-      this.musica = g(.5); this.voz = g(1); this.golpe = g(.32);
+      this.musica = g(.5); this.voz = g(1); this.golpe = g(.32); this.medida = c.createAnalyser(); this.medida.fftSize = 256; this.voz.connect(this.medida);
       this.ruido = c.createBuffer(1, c.sampleRate * .12, c.sampleRate); const d = this.ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * 9);
       for (const [k, n] of ['taller', 'marcha'].entries()) {
         const p = c.createGain(); p.gain.value = 0; p.connect(this.musica); this.pistas[k] = p;
@@ -36,14 +37,19 @@ export class Audio3 {
 
   callar() { this.turno++; if (this.sonando) { this.sonando.onended = null; try { this.sonando.stop(); } catch { /* ya terminó */ } this.sonando = null; } this.hablando = false; }
 
-  async decir(l: Idioma, cap: number) {
-    if (!this.activo || !this.cx) return; this.callar(); const mio = this.turno;
-    try {
-      const b = await this.traer(`${l}-${cap}`); if (mio !== this.turno || !this.activo) return;
-      const s = this.cx.createBufferSource(); s.buffer = b; s.connect(this.voz); s.onended = () => { this.hablando = false; this.sonando = null; this.alTerminar(); }; s.start(this.cx.currentTime + .25); this.sonando = s; this.hablando = true;
-      if (cap < 10) void this.traer(`${l}-${cap + 1}`);
-    } catch { this.alTerminar(); }
+  /** Volumen actual de la voz, de 0 a 1: mueve la luz del visor. */
+  nivel() { if (!this.hablando || !this.cx) return 0; this.medida.getByteTimeDomainData(this.onda); let m = 0; for (const v of this.onda) m += (v - 128) ** 2; return Math.min(1, Math.sqrt(m / this.onda.length) / 26); }
+
+  private sonar(b: AudioBuffer, espera: number) {
+    const s = this.cx!.createBufferSource(); s.buffer = b; s.connect(this.voz); s.onended = () => { this.hablando = false; this.sonando = null; this.alTerminar(); }; s.start(this.cx!.currentTime + espera); this.sonando = s; this.hablando = true;
   }
+  /** Reproduce una narración grabada, por ejemplo `es-pecho`. */
+  async decir(l: Idioma, id: string, luego?: string) {
+    if (!this.activo || !this.cx) return; this.callar(); const mio = this.turno;
+    try { const b = await this.traer(`${l}-${id}`); if (mio !== this.turno || !this.activo) return; this.sonar(b, id.startsWith('r-') ? .02 : .25); if (luego) void this.traer(`${l}-${luego}`); } catch { this.alTerminar(); }
+  }
+  /** Reproduce una voz recibida de la red. */
+  async tocar(d: ArrayBuffer) { if (!this.activo || !this.cx) return; this.callar(); const mio = this.turno; const b = await this.cx.decodeAudioData(d); if (mio === this.turno) this.sonar(b, 0); }
 
   /** Clic metálico cuando una pieza encaja. */
   encaje(n: number) {

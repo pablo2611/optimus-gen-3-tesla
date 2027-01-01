@@ -1,20 +1,22 @@
-// Servidor de producción sin dependencias: sirve dist/ con brotli, caché y cabeceras seguras.
+// Servidor de producción sin dependencias: sirve dist/ con brotli, caché y cabeceras seguras, y conecta el robot con Grok.
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { brotliCompress, constants } from 'node:zlib';
 import { promisify } from 'node:util';
 import { extname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { api } from './grok.mjs';
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
 const COMPRIME = new Set(['.html', '.js', '.css', '.json', '.svg', '.wasm']);
 const brotli = promisify(brotliCompress);
 
-export function crear(raiz = 'dist') {
+export function crear(raiz = 'dist', grok = {}) {
   const base = resolve(raiz), memoria = new Map();
   return createServer(async (q, r) => {
     const cabeza = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' };
     try {
+      if (await api(q, r, grok)) return;
       if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405, { ...cabeza, Allow: 'GET, HEAD' }).end(); return; }
       let ruta = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (ruta.endsWith('/')) ruta += 'index.html';
       const f = resolve(join(base, ruta)); if (!f.startsWith(base + sep)) { r.writeHead(403, cabeza).end(); return; }
