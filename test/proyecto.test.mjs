@@ -63,6 +63,13 @@ test('los coches y las personas de la calle llegan completos y con su licencia',
   const d = gunzipSync(readFileSync('public/modelo/gente.bin')), n = d.readUInt32LE(0), c = JSON.parse(d.subarray(4, 4 + n).toString('utf8')); assert.equal(c.length, 13); assert.equal(d.length, 4 + n + c.reduce((s, p) => s + p.t * 2 + p.n * 4 + p.n * 16 * 8, 0));
   const l = readFileSync('public/modelo/LICENCIAS.txt', 'utf8'); for (const k of ['8sianDude', 'alban', 'Daniel Zhabotinsky', 'own.guest', 'Max', 'MIT License']) { assert.ok(l.includes(k), k); if (k !== 'MIT License') for (const i of ['es', 'en']) assert.ok(TEXTOS[i].fuentes.filas.some((f) => f[3] === k), `${i} ${k}`); }
 });
+test('la sala de exhibición trae sus piezas y ocho personas con teléfono', () => {
+  const b = readFileSync('public/modelo/sala.glb'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); for (const k of ['tarima', 'pabellon', 'postes', 'tripode', 'telefono']) assert.ok(g.nodes.some((n) => n.name === k), k);
+  const d = gunzipSync(readFileSync('public/modelo/influencers.bin')), n = d.readUInt32LE(0), c = JSON.parse(d.subarray(4, 4 + n).toString('utf8')); assert.equal(c.length, 8); assert.equal(d.length, 4 + n + c.reduce((s, p) => s + p.t * 2 + p.n * 4 + p.n * 8 * 8, 0)); assert.ok(c.filter((p) => p.tel.length).length >= 6);
+});
+test('no llueve: ni en los textos ni en la calle', () => {
+  for (const l of ['es', 'en']) assert.doesNotMatch(JSON.stringify(TEXTOS[l]), /lluvia|\brain|ambientCG/i); assert.doesNotMatch(readFileSync('src/ciudad.ts', 'utf8'), /lluvia|gota/i);
+});
 test('Times Square trae edificios cerrados, con altura y su fuente', () => {
   const c = JSON.parse(readFileSync('public/modelo/times-square.json', 'utf8')); assert.ok(c.edificios.length >= 250); assert.match(c.fuente, /OpenStreetMap/); assert.ok(c.edificios.some((e) => e.n === 'One Times Square'));
   for (const e of c.edificios) { assert.ok(e.p.length >= 6 && e.p.length % 2 === 0); assert.ok(e.h > e.b); }

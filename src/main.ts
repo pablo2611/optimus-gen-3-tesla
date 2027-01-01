@@ -2,7 +2,7 @@ import '@fontsource-variable/hubot-sans/wdth.css';
 import '@fontsource-variable/mona-sans/wght.css';
 import './estilo.css';
 import { Color, PerspectiveCamera, Vector3 } from 'three';
-import { Escena, TOMAS } from './escena.ts';
+import { Escena, TOMAS, type Toma } from './escena.ts';
 import { Rig, type Gesto, type Pieza } from './rig.ts';
 import { Cuerpo, MODOS, type Modo } from './cuerpo.ts';
 import { Efectos } from './efectos.ts';
@@ -31,6 +31,7 @@ const fija = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 const mez = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Punto del capítulo en que la narradora dice cada año de la línea de tiempo. */
 const ANIOS = [0, .325, .46, .59, .757];
+const lugarDe = (t: Toma) => (t.sala ? 2 : t.calle ? 1 : 0);
 const GESTO_VACIO: Partial<Gesto> = {};
 
 const guardado = (() => { try { return localStorage.getItem('idioma'); } catch { return null; } })();
@@ -164,7 +165,7 @@ async function arrancar(e: Escena) {
   ciudad.iluminar(e.s, e.pm); carteles = () => ciudad.carteles(e.r, null, letrerosTexto(L));
   c.hidden = true; document.body.classList.add('listo');
 
-  let antes = performance.now(), t = 0, ys = scrollY, camino = 0, primera = true, zona = 0, antesI = -1, faltaban = 0; const previas = new Float32Array(r.piezas.length);
+  let antes = performance.now(), t = 0, ys = scrollY, camino = 0, primera = true, zona = 142, antesI = -1, faltaban = 0; const previas = new Float32Array(r.piezas.length);
   const objetivo = (i: number, v: Vector3) => IDS[i] === 'mano' ? v.setFromMatrixPosition(r.junta('medio0_L').matrixWorld).add(pr.set(0, 0, -.03)) : v.fromArray(TOMAS[IDS[i]!].en);
 
   const cuadro = (ahora: number) => {
@@ -176,8 +177,8 @@ async function arrancar(e: Escena) {
 
     // Narración al asentarse en un capítulo.
     const clave = claveEn(i, p); quieto = clave === dicho ? 0 : quieto + dt; if (clave !== dicho && quieto > .3) { dicho = clave; void audio.decir(L, clave, siguiente(clave)); }
-    const enCalle = TOMAS[sid].calle === true || (sid === 'taller' && est.calle); e.lugar(enCalle); document.body.classList.toggle('ciudad', e.enCalle); audio.ambiente(enCalle || id === 'taller' ? 1 : 0);
-    if (i !== antesI) { if (id === 'inicio') zona = 0; if (id === 'calle' && antesI < i) zona = -14; if (antesI >= 0) orden.queda = 0; if (id === 'habla' && !calmo) { orden.modo = 'saludar'; orden.queda = 3.4; } antesI = i; }
+    const enSala = TOMAS[sid].sala === true || (sid === 'taller' && est.calle), enCalle = enSala || TOMAS[sid].calle === true; e.lugar(enCalle, enSala); document.body.classList.toggle('ciudad', e.enCalle); audio.ambiente(enCalle || id === 'taller' ? 1 : 0);
+    if (i !== antesI) { if (id === 'calle' && antesI < i) zona = 142; if (antesI >= 0) orden.queda = 0; if (id === 'habla' && !calmo) { orden.modo = 'saludar'; orden.queda = 3.4; } antesI = i; }
 
     // Metas de ensamblaje: cada pieza tiene su turno dentro del capítulo.
     const cap = i - 1; let faltan = 0;
@@ -215,15 +216,15 @@ async function arrancar(e: Escena) {
     const K = ciudad.caja, tiene = Math.max(0, cuerpo.caja - 1); K.visible = cuerpo.caja > 0; if (K.visible) { ini.setFromMatrixPosition(r.junta('medio0_L').matrixWorld); fin.setFromMatrixPosition(r.junta('medio0_R').matrixWorld); K.rotation.y = Math.atan2(fin.z - ini.z, ini.x - fin.x) * tiene; ini.lerp(fin, .5); ini.y -= .045; ini.z += .035; K.position.set(0, .143, .40).lerp(ini, tiene); K.position.y = Math.max(.143, K.position.y); }
 
     // Cámara: entra al encuadre en el primer tercio y luego gira despacio. Entre estudio y calle corta detrás de la cortina.
-    const B = TOMAS[sid], A = TOMAS[IDS[Math.max(0, si - 1)]!], corte = Boolean(A.calle) !== Boolean(B.calle); const k = si === 0 || corte ? 1 : fija(0, .30, sp); objetivo(Math.max(0, si - 1), ini); objetivo(si, fin); obj.lerpVectors(ini, fin, k);
+    const B = TOMAS[sid], A = TOMAS[IDS[Math.max(0, si - 1)]!], corte = lugarDe(A) !== lugarDe(B); const k = si === 0 || corte ? 1 : fija(0, .30, sp); objetivo(Math.max(0, si - 1), ini); objetivo(si, fin); obj.lerpVectors(ini, fin, k);
     const azA = A.az + (A.gira ?? 0); let azB = B.az + (B.gira ?? 0) * sp; azB += Math.round((azA - azB) / 360) * 360; if (id === 'taller') { est.giro += est.vgiro * dt; est.vgiro *= Math.exp(-dt * 3); } else est.giro = mez(est.giro, 0, 1 - Math.exp(-dt * 4));
     raton.sx = mez(raton.sx, raton.x, 1 - Math.exp(-dt * 3)); raton.sy = mez(raton.sy, raton.y, 1 - Math.exp(-dt * 3)); const fovB = sid === 'taller' && e.enCalle ? 44 : B.fov ?? 28, dB = sid === 'taller' && e.enCalle ? 3.4 : B.d, entra = corte && !calmo ? 1 + .35 * (1 - fija(0, .22, sp)) : 1;
     e.encuadrar(obj, mez(A.d, dB, k) * entra * (1 + .22 * Math.sin(Math.PI * k) * (si > 1 && si < PIEL ? 1 : 0)) * (sid === 'taller' ? 1 + est.separar * .22 : 1), mez(azA, azB, k) + est.giro - raton.sx * 3.5, mez(A.el, B.el, k) + raton.sy * 1.6, 0, mez(A.fov ?? 28, fovB, k));
-    if (e.enCalle) { zona += cuerpo.velocidad * dt; if (zona > 235) zona = -40; ciudad.pies.value[0]!.setFromMatrixPosition(r.junta('tobillo_L').matrixWorld); ciudad.pies.value[1]!.setFromMatrixPosition(r.junta('tobillo_R').matrixWorld); ciudad.mover(calmo ? 1 : t, calmo ? 0 : dt, zona, e.cam.position, e.cam); efectos.alto.value = e.alto; } else efectos.alto.value = e.alto;
+    if (e.enCalle) { if (!enSala) zona += cuerpo.velocidad * dt; else ciudad.sala.cinta.value = camino; if (zona > 235) zona = -40; ciudad.pies.value[0]!.setFromMatrixPosition(r.junta('tobillo_L').matrixWorld); ciudad.pies.value[1]!.setFromMatrixPosition(r.junta('tobillo_R').matrixWorld); ciudad.mover(calmo ? 1 : t, calmo ? 0 : dt, zona, e.cam.position, e.cam, enSala); efectos.alto.value = e.alto; } else efectos.alto.value = e.alto;
 
     // Papel, palabra, tinta y cortina.
     const f = si === 0 ? 1 : fija(0, .16, sp), a = C[Math.max(0, si - 1)]!, b = C[si]!; fondo.lerpColors(a[0], b[0], f); pal.lerpColors(a[1], b[1], f); tinta.copy(e.enCalle ? TINTA_NOCHE : f > .5 || corte ? b[2] : a[2]); if (e.enCalle) fondo.set(NOCHE[0]);
-    const D = document.documentElement.style, nx = TOMAS[IDS[Math.min(ULTIMO, si + 1)]!], sale = si < ULTIMO && Boolean(nx.calle) !== Boolean(B.calle) ? fija(.93, .995, sp) : 0, llega = corte && si > 0 ? fija(.0, .075, sp) : 1;
+    const D = document.documentElement.style, nx = TOMAS[IDS[Math.min(ULTIMO, si + 1)]!], sale = si < ULTIMO && lugarDe(nx) !== lugarDe(B) ? fija(.93, .995, sp) : 0, llega = corte && si > 0 ? fija(.0, .075, sp) : 1;
     D.setProperty('--fondo', fondo.getStyle()); D.setProperty('--palabra', pal.getStyle()); D.setProperty('--tinta', tinta.getStyle()); document.body.classList.toggle('claro', tinta.r > .5);
     D.setProperty('--antes', a[0].getStyle()); D.setProperty('--ahora', b[0].getStyle()); D.setProperty('--onda', `${corte ? 150 : (f * 150).toFixed(1)}%`);
     const Q = $('#cortina'); Q.hidden = sale <= 0 && llega >= 1; if (!Q.hidden) { const sub = 130 * (sale > 0 ? 1 - sale : 0), baja = sale > 0 ? 130 : 130 * (1 - llega); Q.style.background = (sale > 0 ? C[si + 1]! : b)[0].getStyle(); Q.style.clipPath = `polygon(0 ${sub}%, 100% ${sub - 30}%, 100% ${baja - 30}%, 0 ${baja}%)`; }
@@ -232,7 +233,7 @@ async function arrancar(e: Escena) {
       const o = m === si && !e.enCalle ? (m === 0 ? 1 : fija(.02, .16, sp)) * (m === ULTIMO ? 1 : 1 - fija(.94, 1, sp)) : 0; if (w.style.opacity !== String(o)) w.style.opacity = String(o); if (!o) return;
       const st = Math.round(mez(75, +w.dataset['max']!, fija(.06, .58, sp)) * 2) / 2; if (w.dataset['st'] !== String(st)) { w.dataset['st'] = String(st); w.style.fontStretch = `${st}%`; }
     });
-    secs.forEach((x, m) => { const o = m === i ? (m === 0 ? 1 : fija(.04, .14, p)) * (m === ULTIMO ? 1 : 1 - fija(.80, .90, p)) : 0; const h = x.firstElementChild as HTMLElement; if (h.dataset['o'] !== o.toFixed(2)) { h.dataset['o'] = o.toFixed(2); h.style.opacity = o.toFixed(2); h.style.visibility = o < .02 ? 'hidden' : ''; } });
+    secs.forEach((x, m) => { const o = m === i ? (m === 0 ? 1 : fija(.04, .14, p)) * (m === ULTIMO ? 1 : 1 - fija(.84, .89, p)) : 0; if (m === i) D.setProperty('--velo', o.toFixed(2)); const h = x.firstElementChild as HTMLElement; if (h.dataset['o'] !== o.toFixed(2)) { h.dataset['o'] = o.toFixed(2); h.style.opacity = o.toFixed(2); h.style.visibility = o < .02 ? 'hidden' : ''; } });
     document.querySelectorAll<SVGAElement>('#partes a').forEach((x) => { const m = n(x.dataset['parte'] as Id); x.classList.toggle('hecha', i === 0 || i > m || (i === m && p > .56) || (id === 'modelo' && p < .9)); x.classList.toggle('actual', i === m); });
     if (id === 'calle') { const v = cuerpo.velocidad; $('[data-vivo=vel]').textContent = (v * (L === 'es' ? 3.6 : 2.237)).toLocaleString(L, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); $('[data-vivo=pasos]').textContent = String(Math.round(modo === 'correr' ? RITMO * 120 : v > .1 ? 72 : 0)); }
     if (id === 'hace') todos('[data-hazana]').forEach((x, m) => { if (x.getAttribute('aria-current') !== String(m === cual)) x.setAttribute('aria-current', String(m === cual)); });

@@ -40,11 +40,11 @@ Modelos públicos con licencia [CC BY 4.0](https://creativecommons.org/licenses/
 
 ### Personas
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, licencia MIT. Trece personajes con su forma de caminar. Los paraguas son nuestros.
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, licencia MIT. Trece personajes caminan por la calle y otros ocho hacen fotos en la sala. Los gestos con el teléfono y los teléfonos son nuestros.
 
 ### Edificios y tiendas
 
-Fachadas de [ambientCG](https://ambientcg.com/) e interiores de tienda de [Poly Haven](https://polyhaven.com/hdris), de dominio público (CC0).
+Las ocho fachadas y la sala de exhibición están modeladas en Blender. Los materiales de las fachadas (Red Bricks 04, Yellow Bricks, Brown Brick 02, Grey Plaster y Concrete Wall 008) y los interiores de tienda son de [Poly Haven](https://polyhaven.com/), de dominio público (CC0).
 
 El texto de las licencias viaja con los archivos en [`LICENCIAS.txt`](../public/modelo/LICENCIAS.txt).
 

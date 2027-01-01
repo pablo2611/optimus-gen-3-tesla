@@ -24,11 +24,13 @@ El color y el acabado van en los vértices. Por eso el modelo no usa texturas y 
 
 ## Times Square
 
-`scripts/ciudad.mjs` descarga la planta y la altura de los edificios de OpenStreetMap y NYC Open Data, y guarda `public/modelo/times-square.json`. `src/ciudad.ts` los levanta y añade fachadas fotografiadas, tiendas con fondo, pantallas y lluvia.
+`scripts/ciudad.mjs` descarga la planta y la altura de los edificios de OpenStreetMap y NYC Open Data, y guarda `public/modelo/times-square.json`. `src/ciudad.ts` los levanta y añade fachadas modeladas en Blender, ventanas y tiendas con fondo, y pantallas.
+
+`src/sala.ts` monta la sala de exhibición en la plaza entre la Séptima Avenida y Broadway: el pabellón de vidrio, la tarima con cinta de correr y ocho personas que fotografían al robot. Las pantallas de sus teléfonos muestran una imagen en vivo de la escena. Las piezas se preparan con `blender/sala.py`, `blender/influencers.py`, `blender/fachadas.py` y `blender/atlas_sala.py`.
 
 `src/vida.ts` mueve 24 coches y hasta 132 personas. Cada modelo se dibuja una sola vez por instancias, y la forma de caminar va en una textura que lee la tarjeta gráfica. Los archivos se preparan en Blender con `blender/trafico.py`, `blender/gente.py` y `blender/atlas.py`.
 
-El suelo mojado refleja una copia ligera del robot (`optimus-ligero.glb`), que también proyecta las sombras.
+El suelo pulido de la sala refleja una copia ligera del robot (`optimus-ligero.glb`), que también proyecta las sombras.
 
 ## Conversación
 

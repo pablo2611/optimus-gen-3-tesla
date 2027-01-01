@@ -22,7 +22,7 @@ Changes: fewer polygons, one baked texture and new colors; the police car carrie
 - "Mercedes Benz Sprinter 2006", Max
   https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73
 
-PERSONAS / PEOPLE (gente.bin, gente.webp)
+PERSONAS / PEOPLE (gente.bin, gente.webp, influencers.bin, influencers.webp)
 Microsoft Rocketbox Avatar Library
 https://github.com/microsoft/Microsoft-Rocketbox
 
@@ -47,5 +47,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-FACHADAS / FACADES (muros.webp, ventanas.webp): ambientCG, CC0 - https://ambientcg.com/
+FACHADAS / FACADES (fachadas.webp): Poly Haven, CC0 - https://polyhaven.com/textures
 TIENDAS / SHOPS (tiendas.webp): Poly Haven, CC0 - https://polyhaven.com/hdris

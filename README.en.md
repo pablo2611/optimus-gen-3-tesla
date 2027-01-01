@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://pablo2611.github.io/optimus-gen-3-tesla/?lang=en"><img src="docs/img/portada.jpg" alt="The robot waving in Times Square at night, with taxis and screens behind it" width="100%"></a>
+<a href="https://pablo2611.github.io/optimus-gen-3-tesla/?lang=en"><img src="docs/img/portada.jpg" alt="The robot waving in a glass showroom in Times Square while people photograph it with their phones" width="100%"></a>
 
 # Optimus Gen 3 | Tesla
 
@@ -30,6 +30,7 @@ A 153-part robot modeled in Blender. It answers with Grok, the AI from xAI. Narr
 - **Feet:** the toes bend and the sole feels the weight.
 - **Arms and hands:** the motors live in the forearm and pull the fingers with cables. You can close the hand yourself.
 - **Head:** cameras, computer and visor.
+- **Showroom:** it waves, dances and talks in a glass pavilion on the plaza, surrounded by people filming it with their phones.
 - **Times Square:** it runs at about 5 mph between buildings with their real shape and height, with taxis, buses and people walking.
 - **What it can do:** run, dance, kung fu, lift boxes and wave.
 - **Conversation:** ask it something or give it an order, typed or spoken.
@@ -46,7 +47,7 @@ Press **Start with sound** to let the tour play by itself with narration.
 </tr>
 <tr>
 <td width="50%"><img src="docs/img/caja.jpg" alt="The robot lifting a box"><br><b>What it can do</b></td>
-<td width="50%"><img src="docs/img/habla.jpg" alt="The robot, painted red, talking in the street"><br><b>Conversation</b></td>
+<td width="50%"><img src="docs/img/habla.jpg" alt="The robot, painted red, talking in the showroom"><br><b>Conversation</b></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/img/mano.jpg" alt="Hand and forearm with exposed tendons"><br><b>Hand</b></td>
@@ -102,6 +103,7 @@ The model and the motion engine are already built. You only need these to change
 | `npm run modelo` | Rebuilds and exports the robot | Blender running its MCP server on port 9876 |
 | `npm run wasm` | Builds the motion engine | Rust with `wasm32-unknown-unknown` |
 | `npm run calle` | Rebuilds the street furniture | Blender, as above |
+| `npm run sala` | Rebuilds the showroom | Blender, as above |
 | `npm run ciudad` | Downloads the Times Square buildings again | Internet |
 | `npm test` | Checks model, copy, audio, engine and server | Node.js |
 | `npm run test:rust` | Tests the motion engine | Rust with `wasm32-wasip1` |

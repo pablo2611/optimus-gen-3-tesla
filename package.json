@@ -17,7 +17,8 @@
     "test": "node --test test/*.test.mjs",
     "test:rust": "node scripts/probar-rust.mjs",
     "ciudad": "node scripts/ciudad.mjs",
-    "calle": "node scripts/blender-mcp.mjs blender/base.py blender/calle.py blender/exportar_calle.py"
+    "calle": "node scripts/blender-mcp.mjs blender/base.py blender/calle.py blender/exportar_calle.py",
+    "sala": "node scripts/blender-mcp.mjs blender/base.py blender/sala.py blender/exportar_sala.py"
   },
   "dependencies": {
     "@fontsource-variable/hubot-sans": "^6.0.3",

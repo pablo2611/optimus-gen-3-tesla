@@ -4,9 +4,9 @@ import type { Ciudad } from './ciudad.ts';
 import type { Id } from './textos.ts';
 
 /** Encuadre: objetivo, distancia, giro y altura en grados. `gira` es lo que avanza durante el capítulo. */
-export interface Toma { en: [number, number, number]; d: number; az: number; el: number; gira?: number; fov?: number; calle?: boolean }
+export interface Toma { en: [number, number, number]; d: number; az: number; el: number; gira?: number; fov?: number; calle?: boolean; sala?: boolean }
 export const TOMAS: Record<Id, Toma> = {
-  inicio: { en: [0, 1.12, 0], d: 3.3, az: 24, el: -1, gira: -30, fov: 46, calle: true },
+  inicio: { en: [0, 1.12, 0], d: 3.3, az: 24, el: -1, gira: -30, fov: 46, calle: true, sala: true },
   modelo: { en: [0, .93, 0], d: 4.5, az: -30, el: 4, gira: 60 },
   pecho: { en: [0, 1.25, 0], d: 1.95, az: -34, el: 7, gira: 62 },
   pelvis: { en: [0, .95, 0], d: 1.75, az: 40, el: 6, gira: -30 },
@@ -17,8 +17,8 @@ export const TOMAS: Record<Id, Toma> = {
   cabeza: { en: [0, 1.61, 0], d: 1.08, az: 152, el: 9, gira: -122 },
   piel: { en: [0, .92, 0], d: 4.2, az: -38, el: 5, gira: 64 },
   calle: { en: [0, .98, 0], d: 3.3, az: 38, el: 2, gira: -84, fov: 46, calle: true },
-  hace: { en: [0, .98, 0], d: 3.5, az: 26, el: 3, gira: -46, fov: 42, calle: true },
-  habla: { en: [0, 1.42, 0], d: 1.75, az: 20, el: 1, gira: -12, fov: 38, calle: true },
+  hace: { en: [0, .98, 0], d: 3.5, az: 26, el: 3, gira: -46, fov: 42, calle: true, sala: true },
+  habla: { en: [0, 1.42, 0], d: 1.75, az: 20, el: 1, gira: -12, fov: 38, calle: true, sala: true },
   taller: { en: [0, .90, 0], d: 4.3, az: 24, el: 5 },
 };
 
@@ -28,7 +28,7 @@ export class Escena {
   private sombra = new ShadowMaterial({ opacity: .3 }); private marcas: LineSegments; private rayo = new Raycaster();
   /** Un solo generador de reflejos para el estudio y la calle: así sus sombreadores se compilan una vez. */
   readonly pm: PMREMGenerator;
-  ciudad: Ciudad | null = null; enCalle = false; private estudioEnv: Texture; private nada = new WebGLRenderTarget(1, 1); private piso0: Mesh;
+  ciudad: Ciudad | null = null; enCalle = false; enSala = false; private estudioEnv: Texture; private nada = new WebGLRenderTarget(1, 1); private piso0: Mesh;
   private dprs = [1, 1]; private get dpr() { return this.dprs[this.enCalle ? 1 : 0]!; } private lentos = 0; private cuadros = 0; private acum = 0; ancho = 1; alto = 1; movil = false;
   constructor(lienzo: HTMLCanvasElement) {
     this.r = new WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -59,11 +59,11 @@ export class Escena {
   }
   medir() { this.ancho = innerWidth; this.alto = innerHeight; this.movil = this.ancho < 820; this.r.setPixelRatio(this.dpr); this.r.setSize(this.ancho, this.alto, false); this.cam.aspect = this.ancho / this.alto; }
   /** Cambia entre el estudio y la calle: luces, reflejos y fondo. */
-  lugar(calle: boolean) {
-    calle &&= this.ciudad !== null; if (calle === this.enCalle) return; this.enCalle = calle; if (this.ciudad) this.ciudad.grupo.visible = calle; this.piso0.visible = !calle; this.cuadros = this.acum = this.lentos = 0;
-    this.s.environment = calle ? this.ciudad!.entorno : this.estudioEnv; this.s.environmentIntensity = calle ? 2.3 : .85; this.r.toneMappingExposure = calle ? 1.12 : 1.02;
-    this.hemi.intensity = calle ? .22 : .9; this.sol.intensity = calle ? 1.5 : 2.5; this.contra.intensity = calle ? 1.9 : 1.1; this.sol.color.set(calle ? 0xffd9c4 : 0xffffff); this.contra.color.set(calle ? 0x86aaff : 0xffffff);
-    if (calle) { this.hemi.color.set(0x8e96b0); this.hemi.groundColor.set(0x3a2a26); } this.cam.near = calle ? .12 : .05; this.cam.far = calle ? 1200 : 30; this.medir();
+  lugar(calle: boolean, sala = false) {
+    calle &&= this.ciudad !== null; sala &&= calle; if (calle === this.enCalle && sala === this.enSala) return; this.enCalle = calle; this.enSala = sala; if (this.ciudad) this.ciudad.grupo.visible = calle; this.piso0.visible = !calle; this.cuadros = this.acum = this.lentos = 0;
+    this.s.environment = sala ? this.ciudad!.entornoSala : calle ? this.ciudad!.entorno : this.estudioEnv; this.s.environmentIntensity = sala ? .95 : calle ? 1.8 : .85; this.r.toneMappingExposure = sala ? 1 : calle ? 1.2 : 1.02;
+    this.hemi.intensity = sala ? .35 : calle ? .45 : .9; this.sol.intensity = sala ? 1.9 : calle ? .75 : 2.5; this.contra.intensity = sala ? 1.3 : calle ? 1.1 : 1.1; this.sol.color.set(sala ? 0xfff4e6 : calle ? 0xffd9bd : 0xffffff); this.contra.color.set(sala ? 0xe8efff : calle ? 0xd2dcf2 : 0xffffff);
+    if (calle) { this.hemi.color.set(sala ? 0xffffff : 0xbcc3d6); this.hemi.groundColor.set(sala ? 0x8c8881 : 0x4a403c); } this.cam.near = calle ? .12 : .05; this.cam.far = calle ? 1200 : 30; this.medir();
   }
   encuadrar(t: Vector3, d: number, az: number, el: number, centrado: number, fov = 28) {
     this.cam.fov = fov;

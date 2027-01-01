@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://pablo2611.github.io/optimus-gen-3-tesla/?lang=es"><img src="docs/img/portada.jpg" alt="El robot saluda en Times Square de noche, con taxis y pantallas detrás" width="100%"></a>
+<a href="https://pablo2611.github.io/optimus-gen-3-tesla/?lang=es"><img src="docs/img/portada.jpg" alt="El robot saluda en una sala de vidrio en Times Square mientras varias personas lo fotografían con el teléfono" width="100%"></a>
 
 # Optimus Gen 3 | Tesla
 
@@ -30,6 +30,7 @@ Un robot de 153 piezas modelado en Blender. Contesta con Grok, la IA de xAI. Con
 - **Pies:** la punta se dobla y la suela siente el peso.
 - **Brazos y manos:** los motores viven en el antebrazo y tiran de los dedos con cables. Puedes cerrar la mano tú.
 - **Cabeza:** cámaras, computadora y visor.
+- **Sala de exhibición:** saluda, baila y conversa en un pabellón de vidrio en plena plaza, rodeado de gente que lo graba con el teléfono.
 - **Times Square:** corre a unos 8 km/h entre edificios con su forma y altura reales, con taxis, autobuses y gente caminando.
 - **Lo que sabe hacer:** correr, bailar, kung fu, cargar cajas y saludar.
 - **Conversación:** pregúntale algo o dale una orden, escrita o por voz.
@@ -46,7 +47,7 @@ Pulsa **Empezar con sonido** para que el recorrido avance solo con la narración
 </tr>
 <tr>
 <td width="50%"><img src="docs/img/caja.jpg" alt="El robot levanta una caja"><br><b>Lo que sabe hacer</b></td>
-<td width="50%"><img src="docs/img/habla.jpg" alt="El robot, pintado de rojo, conversa en la calle"><br><b>Conversación</b></td>
+<td width="50%"><img src="docs/img/habla.jpg" alt="El robot, pintado de rojo, conversa en la sala"><br><b>Conversación</b></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/img/mano.jpg" alt="Mano y antebrazo con los tendones a la vista"><br><b>Mano</b></td>
@@ -102,6 +103,7 @@ El modelo y el motor ya vienen compilados. Solo hace falta esto para cambiarlos:
 | `npm run modelo` | Reconstruye el robot y lo exporta | Blender abierto con su servidor MCP en el puerto 9876 |
 | `npm run wasm` | Compila el motor de movimiento | Rust con `wasm32-unknown-unknown` |
 | `npm run calle` | Reconstruye el mobiliario de la calle | Blender, igual que arriba |
+| `npm run sala` | Reconstruye la sala de exhibición | Blender, igual que arriba |
 | `npm run ciudad` | Vuelve a descargar los edificios de Times Square | Internet |
 | `npm test` | Revisa modelo, textos, audios, motor y servidor | Node.js |
 | `npm run test:rust` | Prueba el motor de movimiento | Rust con `wasm32-wasip1` |
