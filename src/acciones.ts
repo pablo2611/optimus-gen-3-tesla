@@ -1,9 +1,9 @@
-import type { Gesto } from './rig.ts';
+import type { Carga, Gesto } from './esqueleto.ts';
 
 export const ACCIONES = ['bailar', 'kungfu', 'cargar', 'saludar', 'planta'] as const;
 export type Accion = (typeof ACCIONES)[number];
 /** Lo que pide una acción en un instante. Los pies van en metros: adelante, alto, lado y cabeceo. */
-export interface Pose { baja: number; lado: number; L: number[]; R: number[]; g: Partial<Gesto>; yaw: number; caja: number; planta: number }
+export interface Pose { baja: number; lado: number; L: number[]; R: number[]; g: Partial<Gesto>; yaw: number; carga: Carga | null; planta: number }
 
 const su = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Sube, se mantiene y baja. */
@@ -37,10 +37,12 @@ const POSES: Record<Accion, (t: number, P: Pose) => void> = {
     };
   },
   cargar(t, P) {
-    const c = t % 7.2, baja = golpe(.3, 1.3, 1.55, 2.65, c) + golpe(4.9, 6.0, 6.15, 7.0, c), tiene = su(1.30, 1.45, c) * (1 - su(6.0, 6.12, c)), alza = tiene * (1 - baja), ofrece = golpe(3.1, 3.7, 4.1, 4.7, c);
-    P.baja = .012 + .43 * baja; P.lado = .012 * Math.sin(t * 1.3) * alza; P.L = [.02, 0, .05, 0]; P.R = [.02, 0, -.05, 0];
-    P.g = { brazoL: -.72 * baja - .52 * alza - .42 * ofrece, codoL: .28 * baja + 1.05 * alza - .38 * ofrece, abreL: -.035 - .05 * tiene, torsoX: .90 * baja - .05 * alza, cabezaX: -.28 * baja + .16 * alza * (1 - ofrece), manoL: .20 + .12 * tiene, manoR: .20 + .12 * tiene, torsoY: .28 * ofrece * Math.sin((c - 3.1) * 1.9) };
-    P.g.brazoR = P.g.brazoL!; P.g.codoR = P.g.codoL!; P.g.abreR = P.g.abreL!; P.caja = 1 + tiene;
+    // Peso muerto: la cadera va atrás, la espalda se inclina recta y las espinillas quedan detrás de la caja.
+    const c = t % 7.2, d = golpe(.3, 1.35, 1.65, 2.85, c) + golpe(4.8, 5.95, 6.25, 7.15, c), tiene = c > 1.5 && c < 6.1 ? 1 : 0, u = tiene * (1 - d), ofrece = golpe(3.1, 3.7, 4.0, 4.6, c), aprieta = su(1.15, 1.45, c) * (1 - su(6.12, 6.35, c));
+    P.baja = .012 + .44 * d; P.lado = .012 * Math.sin(t * 1.3) * u; P.L = [.02 + .26 * d, 0, .05, 0]; P.R = [.02 + .26 * d, 0, -.05, 0];
+    const giro = .30 * ofrece * Math.sin((c - 3.1) * 2.1);
+    P.g = { echa: .26 * d, cadera: .55 * d, torsoX: .62 * d - .04 * u, cabezaX: -.42 * d + .20 * u * (1 - ofrece), torsoY: giro, manoL: .10, manoR: .10 };
+    P.carga = { y: .143 + .87 * u + .05 * ofrece, z: .37 + .01 * u + .34 * u * (1 - u) + .08 * ofrece, giro, ancho: .19 + .07 * (1 - aprieta), alto: .05 - .08 * u, fondo: -.02 - .05 * u, manos: golpe(.35, 1.2, 6.35, 7.0, c) };
   },
   saludar(t, P) {
     const e = su(0, .6, t); P.baja = .012; P.lado = .018; P.L = [0, 0, .01, 0]; P.R = [0, 0, -.01, 0];
@@ -51,5 +53,5 @@ const POSES: Record<Accion, (t: number, P: Pose) => void> = {
     P.g = { codoL: 1.02, brazoL: -.42, giroL: 1.5, abreL: .05, manoL: .34, cabezaY: .30, cabezaX: .20, brazoR: -.72 - .1 * m, codoR: 1.05 + .1 * m, abreR: -.16, giroHR: .45, manoR: .28 + .1 * m };
   },
 };
-export const poseNueva = (): Pose => ({ baja: 0, lado: 0, L: [0, 0, 0, 0], R: [0, 0, 0, 0], g: {}, yaw: 0, caja: 0, planta: 0 });
+export const poseNueva = (): Pose => ({ baja: 0, lado: 0, L: [0, 0, 0, 0], R: [0, 0, 0, 0], g: {}, yaw: 0, carga: null, planta: 0 });
 export function posar(a: Accion, t: number): Pose { const P = poseNueva(); POSES[a](t, P); return P; }

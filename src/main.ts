@@ -3,7 +3,8 @@ import '@fontsource-variable/mona-sans/wght.css';
 import './estilo.css';
 import { Color, PerspectiveCamera, Vector3 } from 'three';
 import { Escena, TOMAS, type Toma } from './escena.ts';
-import { Rig, type Gesto, type Pieza } from './rig.ts';
+import type { Gesto } from './esqueleto.ts';
+import { Rig, type Pieza } from './rig.ts';
 import { Cuerpo, MODOS, type Modo } from './cuerpo.ts';
 import { Efectos } from './efectos.ts';
 import { Ciudad } from './ciudad.ts';
@@ -164,6 +165,7 @@ async function arrancar(e: Escena) {
     }, letrerosTexto(L)); acabado.color.value.set(1, 1, 1); motor.pos.fill(0); }
   ciudad.iluminar(e.s, e.pm); carteles = () => ciudad.carteles(e.r, null, letrerosTexto(L));
   c.hidden = true; document.body.classList.add('listo');
+  if (!e.movil) setTimeout(() => void e.ciudad?.sala.afinar(e.r).catch(() => {}), 1500);
 
   let antes = performance.now(), t = 0, ys = scrollY, camino = 0, primera = true, zona = 142, antesI = -1, faltaban = 0; const previas = new Float32Array(r.piezas.length);
   const objetivo = (i: number, v: Vector3) => IDS[i] === 'mano' ? v.setFromMatrixPosition(r.junta('medio0_L').matrixWorld).add(pr.set(0, 0, -.03)) : v.fromArray(TOMAS[IDS[i]!].en);
@@ -204,7 +206,7 @@ async function arrancar(e: Escena) {
     cuerpo.paso(motor, dt, t, modo, g, { vivo: calmo || (i > 1 && i < PIEL) ? 0 : 1, agacha: id === 'pierna' ? fija(.62, .74, p) * (1 - fija(.82, .95, p)) : 0, planta: id === 'taller' && modo === 'quieto' && est.separar < .04 && !rig!.elegida }, primera);
     if (cuerpo.planta > .01 && modo === 'quieto') { const k = cuerpo.planta, G = cuerpo.g; G.codoL = mez(G.codoL, 1.02, k); G.brazoL = mez(G.brazoL, -.42, k); G.giroL = mez(G.giroL, 1.5, k); G.manoL = mez(G.manoL, .34, k); G.cabezaY = mez(G.cabezaY, .3, k); G.cabezaX = mez(G.cabezaX, .2, k); }
     r.planta = cuerpo.planta; camino += cuerpo.velocidad * dt; r.luz.value = mez(r.luz.value, habla && nivel > 0 ? .5 + nivel * 1.6 : i <= 1 || i > PIEL ? 1 : id === 'cabeza' && p > .76 ? 1 : .12, 1 - Math.exp(-dt * (nivel > 0 ? 22 : 2)));
-    r.postura(motor, cuerpo.g);
+    r.postura(motor, cuerpo.g); if (cuerpo.carga) r.alcanzar(motor, cuerpo.g, cuerpo.carga, cuerpo.peso);
     const cerrado = (id === 'inicio' || i >= PIEL) && est.piel && est.separar < .01 && (i > PIEL || id === 'inicio' || p > .8) && !r.elegida;
     r.colocar(motor.pos, calmo ? 0 : t, primera ? 9 : dt, (q) => (cerrado && DENTRO.test(q.n) ? 0 : id === 'modelo' ? (p > .965 && q.cap !== 1 ? 0 : 1) : q.cap === 8 && id === 'taller' && !est.piel ? 0 : id === 'mano' && p > .03 && p < .97 && !r.brazoIzq(q.j) ? 0 : i === 0 || q.cap <= cap ? 1 : 0));
 
@@ -212,8 +214,8 @@ async function arrancar(e: Escena) {
     const s = primera ? 1 : 1 - Math.exp(-dt * 5); acabado.color.value.lerp(metaColor, s); acabado.luz.value.lerp(metaLuz, s); acabado.rugoso.value = mez(acabado.rugoso.value, metaRug, s); acabado.metal.value = mez(acabado.metal.value, metaMet, s); acabado.tiempo.value = t;
     acabado.barrido.value = id === 'modelo' && p > .20 && p < .84 ? 1.85 - 2.35 * (.5 - .5 * Math.cos((p - .20) / .64 * Math.PI * 2)) : 9;
 
-    // La caja que levanta: en el suelo y luego entre las manos.
-    const K = ciudad.caja, tiene = Math.max(0, cuerpo.caja - 1); K.visible = cuerpo.caja > 0; if (K.visible) { ini.setFromMatrixPosition(r.junta('medio0_L').matrixWorld); fin.setFromMatrixPosition(r.junta('medio0_R').matrixWorld); K.rotation.y = Math.atan2(fin.z - ini.z, ini.x - fin.x) * tiene; ini.lerp(fin, .5); ini.y -= .045; ini.z += .035; K.position.set(0, .143, .40).lerp(ini, tiene); K.position.y = Math.max(.143, K.position.y); }
+    // La caja sigue su propio recorrido y las manos van a buscarla.
+    const K = ciudad.caja, carga = cuerpo.carga; K.visible = !!carga; if (carga) { K.position.set(0, carga.y, carga.z); K.rotation.y = carga.giro; }
 
     // Cámara: entra al encuadre en el primer tercio y luego gira despacio. Entre estudio y calle corta detrás de la cortina.
     const B = TOMAS[sid], A = TOMAS[IDS[Math.max(0, si - 1)]!], corte = lugarDe(A) !== lugarDe(B); const k = si === 0 || corte ? 1 : fija(0, .30, sp); objetivo(Math.max(0, si - 1), ini); objetivo(si, fin); obj.lerpVectors(ini, fin, k);

@@ -22,7 +22,7 @@ Changes: fewer polygons, one baked texture and new colors; the police car carrie
 - "Mercedes Benz Sprinter 2006", Max
   https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73
 
-PERSONAS / PEOPLE (gente.bin, gente.webp, influencers.bin, influencers.webp)
+PERSONAS / PEOPLE (gente.bin, gente.webp, persona*.glb, persona*.webp)
 Microsoft Rocketbox Avatar Library
 https://github.com/microsoft/Microsoft-Rocketbox
 

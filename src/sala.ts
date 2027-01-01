@@ -1,12 +1,12 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Group, HalfFloatType, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Points,
-  type Scene, ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector3, type WebGLRenderer, WebGLRenderTarget,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Group, HalfFloatType, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Points,
+  type Scene, ShaderMaterial, type Texture, Vector3, type WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { abrirGLB, type pintura } from './material.ts';
-import { abrirMovimiento, animar, type Movimiento, traerGz } from './movimiento.ts';
+import { Persona } from './persona.ts';
 import { PLAZA } from './vida.ts';
 
-const CUADROS = 8, RAD = Math.PI / 180;
+const RAD = Math.PI / 180, EJES = new Matrix4().makeRotationX(-Math.PI / 2);
 /** Altura de la tarima: el robot está de pie sobre ella, así que la ciudad baja esto. */
 export const TARIMA = .16;
 /** Dónde se para cada persona: ángulo y distancia al robot, hacia dónde mira respecto a él y cuánto dura su vaivén. */
@@ -16,19 +16,21 @@ const SITIOS: [az: number, r: number, mira: number, dura: number][] = [[223, 2.4
 export class Sala {
   readonly grupo = new Group(); readonly cinta = { value: 0 }; readonly refleja = { value: 0 };
   private vista = new WebGLRenderTarget(288, 512, { type: HalfFloatType }); private ojo = new PerspectiveCamera(40, 288 / 512, .1, 400);
-  private tel!: InstancedMesh; private pan!: InstancedMesh; private chispas!: Points; private destello = new Float32Array(SITIOS.length); private prox = 1.5; private cuadro = 0; private gente: Mesh[] = []; private fases = SITIOS.map(() => ({ value: 0 })); private datos: Movimiento;
-  private m = new Matrix4(); private m2 = new Matrix4(); private v = new Vector3();
+  private tel!: InstancedMesh; private pan!: InstancedMesh; private chispas!: Points; private destello = new Float32Array(SITIOS.length); private prox = 1.5; private cuadro = 0; 
+  private m = new Matrix4(); private m2 = new Matrix4(); private m3 = new Matrix4(); private cerca: boolean[] = []; private v = new Vector3();
 
   static async cargar(base: string): Promise<(mat: ReturnType<typeof pintura>, t: { value: number }, espejo: { value: Texture }, tam: { value: unknown }) => Sala> {
-    const B = `${base}modelo/`, [g, b, ropa] = await Promise.all([abrirGLB(`${B}sala.glb`, base), traerGz(`${B}influencers.bin`), new TextureLoader().loadAsync(`${B}influencers.webp`)]);
-    ropa.colorSpace = SRGBColorSpace; ropa.anisotropy = 4; ropa.minFilter = LinearMipmapLinearFilter; return (mat, t, espejo, tam) => new Sala(g, abrirMovimiento(b, CUADROS), ropa, mat, t, espejo, tam);
+    const [g, gente] = await Promise.all([abrirGLB(`${base}modelo/sala.glb`, base), Promise.all(SITIOS.map((_, k) => Persona.cargar(base, k)))]);
+    return (mat, t, espejo, tam) => new Sala(g, gente, mat, t, espejo, tam);
   }
 
-  private constructor(g: Map<string, BufferGeometry>, d: Movimiento, ropa: Texture, mat: ReturnType<typeof pintura>, t: { value: number }, espejo: { value: Texture }, tam: { value: unknown }) {
-    this.datos = d; const G = this.grupo; G.position.set(PLAZA.x, 0, PLAZA.z); const pon = (o: Object3D) => { o.frustumCulled = false; G.add(o); return o; };
-    for (const n of ['tarima', 'pabellon', 'postes']) { const o = pon(new Mesh(g.get(n)!, mat)); o.receiveShadow = n === 'tarima'; }
+  private constructor(g: Map<string, BufferGeometry>, readonly gente: Persona[], mat: ReturnType<typeof pintura>, t: { value: number }, espejo: { value: Texture }, tam: { value: unknown }) {
+    const G = this.grupo; G.position.set(PLAZA.x, 0, PLAZA.z); const pon = (o: Object3D) => { o.frustumCulled = false; G.add(o); return o; };
+    // Los postes que quedan junto a la cámara se desvanecen: no tapan ni el texto ni al robot.
+    const lejos = mat.clone(); lejos.onBeforeCompile = (s, r) => { mat.onBeforeCompile(s, r); s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ vec2 q=floor(mod(gl_FragCoord.xy,4.)); float d=length(vViewPosition); if(smoothstep(2.0,2.5,d)<fract(q.x*.5+q.y*.25+floor(q.x*.5)*.125+floor(q.y*.5)*.0625)+.03) discard; }'); }; lejos.customProgramCacheKey = () => mat.customProgramCacheKey() + 'lejos';
+    for (const n of ['tarima', 'pabellon', 'postes']) { const o = pon(new Mesh(g.get(n)!, n === 'postes' ? lejos : mat)); o.receiveShadow = n === 'tarima'; }
     const tri = pon(new Mesh(g.get('tripode')!, mat)), [az, r] = [103 * RAD, 4.05]; tri.position.set(Math.sin(az) * r, 0, Math.cos(az) * r); tri.rotation.y = az + Math.PI;
-    this.piso(espejo, tam); this.corredor(t); this.vidrio(t); this.rotulo(); this.publico(ropa); this.telefonos(g.get('telefono')!, mat, tri.position, tri.rotation.y); this.sombras();
+    this.piso(espejo, tam); this.corredor(t); this.vidrio(t); this.rotulo(); this.publico(); this.telefonos(g.get('telefono')!, mat, tri.position, tri.rotation.y); this.sombras();
   }
 
   /** Terrazo pulido que refleja la sala. */
@@ -71,12 +73,8 @@ export class Sala {
     for (const [px, pz, r] of [[0, 5.96, 0], [0, -5.96, Math.PI], [-6.96, 0, -Math.PI / 2], [6.96, 0, Math.PI / 2]] as const) { const o = new Mesh(new PlaneGeometry(2.3, .2875), m); o.position.set(px, 4.475, pz); o.rotation.y = r; this.grupo.add(o); }
   }
 
-  private publico(ropa: Texture) {
-    const d = this.datos; d.cab.forEach((_, k) => {
-      const mat = new MeshStandardMaterial({ map: ropa, roughness: .78, side: 2, envMapIntensity: 1.25, alphaTest: .42 });
-      animar(mat, d, k, 'influencer', 'uniform float uF;', `float ff=abs(fract(uF)*2.-1.)*${CUADROS - 1}.; me=fract(ff); me=me*me*(3.-2.*me)*.5+me*.5; fa=int(ff); fb=min(fa+1,${CUADROS - 1});`, { uF: this.fases[k]! });
-      const [az, r, mira] = SITIOS[k]!, o = new Mesh(d.geo[k]!, mat), a = az * RAD; o.position.set(Math.sin(a) * r, .012, Math.cos(a) * r); o.rotation.y = a + Math.PI + mira * RAD; o.frustumCulled = false; o.updateMatrix(); this.gente.push(o); this.grupo.add(o);
-    });
+  private publico() {
+    this.gente.forEach((p, k) => { const [az, r, mira, dura] = SITIOS[k]!, a = az * RAD; p.raiz.position.set(Math.sin(a) * r, .012, Math.cos(a) * r); p.raiz.rotation.y = a + Math.PI + mira * RAD; p.empieza(k * 1.7, 8.5 / dura); this.grupo.add(p.raiz); });
   }
 
   /** Los teléfonos siguen a las manos y su pantalla enseña lo que la cámara ve en ese momento. */
@@ -86,17 +84,18 @@ export class Sala {
       fragmentShader: `varying vec2 u; varying float g; uniform sampler2D a; void main(){ vec2 m=vec2(.0675,.1456), q=(u-.5)*m; float e=.0095; vec2 d=abs(q)-(m*.5-e); float fu=length(max(d,0.))-e; if(fu>0.) discard; vec3 c=vec3(.004);
         float y=u.y; if(y>.17&&y<.90){ vec2 v=vec2(u.x,(y-.17)/.73); if(g>.5){ v=vec2(v.y,1.-v.x); v=(v-.5)*vec2(1.,.42)+vec2(.5,.56); } c=texture2D(a,v).rgb*1.25; }
         vec2 b=(q-vec2(0.,-.0565)); float r=length(b); c=mix(c,vec3(.95),smoothstep(.0052,.0047,r)+smoothstep(.0067,.0063,r)*smoothstep(.0057,.0061,r)); vec2 z=q-vec2(0.,-.0405); c=mix(c,vec3(.9,.75,.2),smoothstep(.0024,.0020,length(z))); vec2 is=abs(q-vec2(0.,.0665))-vec2(.0068,.0006); c*=smoothstep(.0016,.0020,length(max(is,0.))); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }), n);
-    this.pan.geometry.setAttribute('gira', new InstancedBufferAttribute(new Float32Array(this.datos.cab.map((c) => (c.g === 'apaisado' ? 1 : 0))), 1));
+    this.pan.geometry.setAttribute('gira', new InstancedBufferAttribute(new Float32Array(SITIOS.map((_, k) => (k === 1 ? 1 : 0))), 1));
     for (const o of [this.tel, this.pan]) { o.frustumCulled = false; this.grupo.add(o); }
-    const k = this.datos.cab.findIndex((c) => c.g === 'tripode'); this.m.makeRotationY(giro).setPosition(tri.x, 1.56, tri.z); this.tel.setMatrixAt(k, this.m); this.pan.setMatrixAt(k, this.m.multiply(this.m2.makeTranslation(0, 0, .0045))); this.ponTelefonos();
+    const k = 4; this.m.makeRotationY(giro).setPosition(tri.x, 1.56, tri.z); this.tel.setMatrixAt(k, this.m); this.pan.setMatrixAt(k, this.m.multiply(this.m2.makeTranslation(0, 0, .0045))); this.ponTelefonos();
     const b = new BufferGeometry(); b.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3)); b.setAttribute('b', new BufferAttribute(this.destello, 1));
     this.chispas = new Points(b, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { alto: { value: 800 } }, vertexShader: 'attribute float b; uniform float alto; varying float k; void main(){ k=b; vec4 q=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*q; gl_PointSize=b>.01?.34*alto*projectionMatrix[1][1]/-q.z:0.; }', fragmentShader: 'varying float k; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=length(p); float a=pow(max(0.,1.-d),4.)+smoothstep(.10,.03,d)*1.6+.35*pow(max(0.,1.-abs(p.x)),3.)*smoothstep(.05,0.,abs(p.y)); gl_FragColor=vec4(vec3(1.,.97,.92)*a*k,1.);\n#include <colorspace_fragment>\n}' }));
     this.chispas.frustumCulled = false; this.chispas.renderOrder = 6; this.grupo.add(this.chispas);
   }
   private ponTelefonos() {
-    this.datos.cab.forEach((c, k) => {
-      if (!c.tel.length) return; if (!this.gente[k]!.visible) { this.m.makeScale(0, 0, 0); this.tel.setMatrixAt(k, this.m); this.pan.setMatrixAt(k, this.m); return; } const ff = Math.abs(((this.fases[k]!.value % 1) * 2) - 1) * (CUADROS - 1), i = Math.floor(ff), j = Math.min(i + 1, CUADROS - 1), e = ff - i, w = e * e * (3 - 2 * e) * .5 + e * .5, A = c.tel[i]!, B = c.tel[j]!, q = (n: number) => A[n]! + (B[n]! - A[n]!) * w;
-      this.m.set(q(0), q(3), q(6), q(9), q(1), q(4), q(7), q(10), q(2), q(5), q(8), q(11), 0, 0, 0, 1).premultiply(this.gente[k]!.matrix); this.tel.setMatrixAt(k, this.m);
+    this.grupo.updateWorldMatrix(true, false); this.m3.copy(this.grupo.matrixWorld).invert();
+    this.gente.forEach((p, k) => {
+      if (!p.telefono) return; if (!p.raiz.visible) { this.m.makeScale(0, 0, 0); this.tel.setMatrixAt(k, this.m); this.pan.setMatrixAt(k, this.m); return; }
+      p.telefono.updateWorldMatrix(true, false); this.m.copy(this.m3).multiply(p.telefono.matrixWorld).multiply(EJES); this.tel.setMatrixAt(k, this.m);
       if (this.chispas) { this.v.set(-.0045, .064, -.010).applyMatrix4(this.m); (this.chispas.geometry.attributes['position'] as BufferAttribute).setXYZ(k, this.v.x, this.v.y, this.v.z); }
       this.pan.setMatrixAt(k, this.m.multiply(this.m2.makeTranslation(0, 0, .0045)));
     });
@@ -110,13 +109,19 @@ export class Sala {
   }
 
   /** `dt` 0 deja todo quieto: así se ve con movimiento reducido. */
-  mover(t: number, dt: number, alto: number, cam?: Vector3) {
+  mover(dt: number, alto: number, cam?: Vector3, hay = true) {
     // Nadie tapa al robot: se aparta quien quede pegado a la cámara o en la línea de visión.
-    const d = cam ? Math.hypot(cam.x, cam.z) : 0; SITIOS.forEach(([az, r], k) => { const a = az * RAD, x = Math.sin(a) * r, z = Math.cos(a) * r; let ve = true; if (cam && d > .1) { const s = (x * cam.x + z * cam.z) / d, l = Math.abs(x * cam.z - z * cam.x) / d; ve = Math.hypot(x - cam.x, z - cam.z) > 1.25 && !(s > .6 && s < d && l < .62); } this.gente[k]!.visible = ve; });
-    SITIOS.forEach(([, , , dura], k) => (this.fases[k]!.value = dt ? t / dura + k * .37 : .2)); this.ponTelefonos(); (this.chispas.material as ShaderMaterial).uniforms['alto']!.value = alto;
+    const d = cam ? Math.hypot(cam.x, cam.z) : 0; SITIOS.forEach(([az, r], k) => { const a = az * RAD, x = Math.sin(a) * r, z = Math.cos(a) * r; let ve = hay; if (ve && cam && d > .1) { const s = (x * cam.x + z * cam.z) / d, l = Math.abs(x * cam.z - z * cam.x) / d; ve = Math.hypot(x - cam.x, z - cam.z) > 1.9 && !(s > .6 && s < d && l < .62); } this.gente[k]!.raiz.visible = ve; this.gente[k]!.nivel(this.cerca[k] = !!cam && Math.hypot(x - cam.x, z - cam.z) < 2.5); });
+    for (const p of this.gente) if (p.raiz.visible) p.mover(dt); this.ponTelefonos(); (this.chispas.material as ShaderMaterial).uniforms['alto']!.value = alto;
     for (let k = 0; k < this.destello.length; k++) this.destello[k]! *= Math.exp(-dt * 11);
     if (dt && (this.prox -= dt) < 0) { const k = [0, 1, 3, 5, 0, 7, 1][Math.floor(Math.random() * 7)]!; this.destello[k] = 1; this.prox = 1.3 + Math.random() * 2.6; } this.chispas.geometry.attributes['b']!.needsUpdate = true;
   }
+
+  /** Mientras se dibuja el reflejo o la foto de un teléfono, todos van en versión ligera. */
+  ligera(si: boolean) { this.gente.forEach((p, k) => p.nivel(!si && !!this.cerca[k])); }
+
+  /** Trae la ropa y la piel en alta resolución, de una persona en una para no frenar la página. */
+  async afinar(r: WebGLRenderer) { for (const k of [0, 1, 5, 3, 2, 6, 7, 4]) { await this.gente[k]!.afinar(r); await new Promise((f) => setTimeout(f, 120)); } }
 
   /** Fotografía la escena desde un teléfono, unas siete veces por segundo. */
   retratar(r: WebGLRenderer, s: Scene, cada = 9) {

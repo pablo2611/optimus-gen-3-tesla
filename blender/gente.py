@@ -18,11 +18,12 @@ def lugar(mat, u):
     n = me.materials[mat].name.lower(); x, y = u.x % 1 if abs(u.x - .5) > .501 else u.x, u.y % 1 if abs(u.y - .5) > .501 else u.y
     q = (0, 0, 512, 512) if 'body' in n else (0, 512, 256, 256) if 'head' in n else (256, 512, 256, 224)
     return ((tx * 512 + q[0] + 1 + x * (q[2] - 2)) / W, 1 - ((ty * 768 + q[1] + 1 + (1 - y) * (q[3] - 2)) / H))
-me.calc_loop_triangles(); V = {}; orden = []; I = []
+me.calc_loop_triangles(); V = {}; orden = []; I = []; esq = []
 for tr in me.loop_triangles:
     for l in tr.loops:
         v = me.loops[l].vertex_index; u = lugar(tr.material_index, uvl[l].uv); k = (v, round(u[0], 5), round(u[1], 5))
-        if k not in V: V[k] = len(orden); orden.append((v, u))
+        if k not in V: V[k] = len(orden); orden.append((v, u)); esq.append([])
+        esq[V[k]].append(l)
         I.append(V[k])
 huesos = [b.name for b in arm.data.bones]
 def copia(de):
@@ -41,7 +42,7 @@ def foto(de, f):
     # Se quita el avance: lo pone la página. El clip lo lleva en la raíz.
     s.frame_set(int(f), subframe=f % 1); copia(de)
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); m = ev.to_mesh(); M = ev.matrix_world; pel = (arm.matrix_world @ arm.pose.bones['Bip01 Pelvis'].matrix).translation; R = M.to_3x3().inverted().transposed()
-    w = [M @ v.co for v in m.vertices]; nn = [(R @ v.normal).normalized() for v in m.vertices]; off = Vector((pel.x, pel.y, 0)); fp = [w[v] - off for v, _ in orden]; fn = [nn[v] for v, _ in orden]
+    w = [M @ v.co for v in m.vertices]; fn = [(R @ sum((m.corner_normals[l].vector for l in q), Vector())).normalized() for q in esq]; off = Vector((pel.x, pel.y, 0)); fp = [w[v] - off for v, _ in orden]
     P.append(fp); N.append(fn); ev.to_mesh_clear()
 a, b = rango['anda']; [foto('anda', a + (b - a) * i / PASO) for i in range(PASO)]
 a, b = rango['quieto']; [foto('quieto', a + (b - a) * i / QUIETO) for i in range(QUIETO)]

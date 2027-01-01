@@ -40,7 +40,7 @@ Modelos públicos con licencia [CC BY 4.0](https://creativecommons.org/licenses/
 
 ### Personas
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, licencia MIT. Trece personajes caminan por la calle y otros ocho hacen fotos en la sala. Los gestos con el teléfono y los teléfonos son nuestros.
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, licencia MIT. Trece personajes caminan por la calle y otros ocho hacen fotos en la sala, con la malla completa y las fotografías de piel, pelo y ropa a mayor tamaño. Los gestos con el teléfono, el parpadeo, el material de la piel y los teléfonos son nuestros.
 
 ### Edificios y tiendas
 

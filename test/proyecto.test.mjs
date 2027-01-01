@@ -65,7 +65,12 @@ test('los coches y las personas de la calle llegan completos y con su licencia',
 });
 test('la sala de exhibición trae sus piezas y ocho personas con teléfono', () => {
   const b = readFileSync('public/modelo/sala.glb'), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')); for (const k of ['tarima', 'pabellon', 'postes', 'tripode', 'telefono']) assert.ok(g.nodes.some((n) => n.name === k), k);
-  const d = gunzipSync(readFileSync('public/modelo/influencers.bin')), n = d.readUInt32LE(0), c = JSON.parse(d.subarray(4, 4 + n).toString('utf8')); assert.equal(c.length, 8); assert.equal(d.length, 4 + n + c.reduce((s, p) => s + p.t * 2 + p.n * 4 + p.n * 8 * 8, 0)); assert.ok(c.filter((p) => p.tel.length).length >= 6);
+  for (let i = 0; i < 8; i++) {
+    const p = readFileSync(`public/modelo/persona${i}.glb`), h = JSON.parse(p.subarray(20, 20 + p.readUInt32LE(12)).toString('utf8')), n = h.nodes.map((x) => x.name); assert.equal(h.skins.length, 1); assert.deepEqual(h.animations.map((a) => a.name), i === 4 ? ['Bip01'] : ['Bip01', 'telefono']);
+    for (const k of ['cuerpo', 'lejos', 'Bip01 Head', 'Bip01 REyeBlinkTop', 'Bip01 LEyeBlinkTop', ...(i === 4 ? [] : ['telefono'])]) assert.ok(n.includes(k), `${i} ${k}`);
+    const t = (k) => h.accessors[h.meshes[h.nodes.find((x) => x.name === k).mesh].primitives[0].indices].count / 3; assert.ok(t('cuerpo') > 18000, `${i} de cerca`); assert.ok(t('lejos') < 6500, `${i} de lejos`);
+    for (const s of ['', '-g', '-n']) assert.equal(readFileSync(`public/modelo/persona${i}${s}.webp`).toString('latin1', 8, 12), 'WEBP');
+  }
 });
 test('no llueve: ni en los textos ni en la calle', () => {
   for (const l of ['es', 'en']) assert.doesNotMatch(JSON.stringify(TEXTOS[l]), /lluvia|\brain|ambientCG/i); assert.doesNotMatch(readFileSync('src/ciudad.ts', 'utf8'), /lluvia|gota/i);

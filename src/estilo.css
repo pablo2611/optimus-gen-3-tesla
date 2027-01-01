@@ -45,7 +45,7 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 24px; height:
 /* Presentación, hazañas, paleta y conversación */
 #inicio h1 { font-size: clamp(3rem, min(8.2vw, 15.5svh), 8rem); max-width: 4.6em; line-height: .86; font-stretch: 100%; letter-spacing: -.035em; margin-left: -.04em; } #inicio .texto { width: min(40rem, 100%); } #inicio .texto > p { max-width: 27rem; }
 /* El velo es una capa fija: si fuera parte de cada capítulo, su borde cruzaría la imagen al bajar. */
-#velo { position: fixed; inset: 0; height: 100lvh; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgb(8 7 18 / .84), rgb(8 7 18 / .66) 26%, rgb(8 7 18 / .28) 42%, transparent 56%); } .ciudad #velo { opacity: var(--velo, 1); }
+#velo { position: fixed; inset: 0; height: 100lvh; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgb(8 7 18 / .84), rgb(8 7 18 / .68) max(26%, 340px), rgb(8 7 18 / .42) max(42%, 500px), transparent max(56%, 680px)); } .ciudad #velo { opacity: var(--velo, 1); }
 .ciudad .mandos { width: max-content; max-width: 100%; background: rgb(12 11 22 / .72); border-radius: 24px; backdrop-filter: blur(14px); }
 .linea { list-style: none; padding: 0; margin-top: 1.4rem; display: grid; } .linea li { display: grid; grid-template-columns: 3.6rem 1fr; gap: .9rem; padding: .34rem 0; font-size: .9375rem; line-height: 1.35; opacity: .38; transition: opacity .4s; } .linea .ya { opacity: 1; } .linea b { font: 700 1.0625rem/1.25 var(--mono); font-stretch: 88%; }
 #marcas .alto { font: 800 2.4rem/1 var(--mono); font-stretch: 84%; top: -.1em; white-space: nowrap; width: auto; }

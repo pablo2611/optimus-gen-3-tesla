@@ -18,15 +18,15 @@ El color y el acabado van en los vértices. Por eso el modelo no usa texturas y 
 - el apoyo de cada pie en las acciones;
 - el cierre de los dedos a partir de un solo tendón.
 
-`src/rig.ts` aplica esos números a las juntas. Los actuadores lineales se orientan entre sus dos anclajes, así que el vástago entra y sale de verdad cuando la rodilla se dobla.
+`src/esqueleto.ts` aplica esos números a las juntas. Los actuadores lineales se orientan entre sus dos anclajes, así que el vástago entra y sale de verdad cuando la rodilla se dobla.
 
-`src/acciones.ts` describe el baile, el kung fu, la caja y el saludo. `src/cuerpo.ts` mezcla una acción con la siguiente para que no haya saltos.
+`src/acciones.ts` describe el baile, el kung fu, la caja y el saludo. `src/cuerpo.ts` mezcla una acción con la siguiente para que no haya saltos. La caja sigue su propio recorrido y los brazos la alcanzan; `test/carga.test.mjs` mide que nada la atraviese y que los pies no patinen.
 
 ## Times Square
 
 `scripts/ciudad.mjs` descarga la planta y la altura de los edificios de OpenStreetMap y NYC Open Data, y guarda `public/modelo/times-square.json`. `src/ciudad.ts` los levanta y añade fachadas modeladas en Blender, ventanas y tiendas con fondo, y pantallas.
 
-`src/sala.ts` monta la sala de exhibición en la plaza entre la Séptima Avenida y Broadway: el pabellón de vidrio, la tarima con cinta de correr y ocho personas que fotografían al robot. Las pantallas de sus teléfonos muestran una imagen en vivo de la escena. Las piezas se preparan con `blender/sala.py`, `blender/influencers.py`, `blender/fachadas.py` y `blender/atlas_sala.py`.
+`src/sala.ts` monta la sala de exhibición en la plaza entre la Séptima Avenida y Broadway: el pabellón de vidrio, la tarima con cinta de correr y ocho personas que fotografían al robot. Las pantallas de sus teléfonos muestran una imagen en vivo de la escena. `src/persona.ts` da a cada persona un esqueleto, parpadeo, respiración y un material que distingue piel, pelo, ropa y ojos. La malla completa solo se dibuja a menos de 2,5 m, y la ropa en alta resolución llega cuando la página ya está lista. Las piezas se preparan con `blender/sala.py`, `blender/influencers.py`, `blender/fachadas.py` y `blender/atlas_sala.py`.
 
 `src/vida.ts` mueve 24 coches y hasta 132 personas. Cada modelo se dibuja una sola vez por instancias, y la forma de caminar va en una textura que lee la tarjeta gráfica. Los archivos se preparan en Blender con `blender/trafico.py`, `blender/gente.py` y `blender/atlas.py`.
 
@@ -48,7 +48,8 @@ En el modo automático con sonido, cada capítulo dura lo que dura su grabación
 | --- | --- |
 | `src/main.ts` | Traduce el scroll a capítulo y avance, y coordina todo |
 | `src/escena.ts` | Cámara, luces, sombras y nitidez según el equipo |
-| `src/rig.ts` | Carga del modelo y postura del cuerpo |
+| `src/rig.ts` | Carga del modelo y colocación de las piezas |
+| `src/esqueleto.ts` | Juntas, postura y brazos que alcanzan una carga |
 | `src/ciudad.ts` | Times Square: edificios, tiendas, pantallas y suelo |
 | `src/vida.ts` | Coches y personas |
 | `src/efectos.ts` | Chispas y ondas |

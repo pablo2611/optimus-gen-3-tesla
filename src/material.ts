@@ -49,6 +49,12 @@ export async function abrirGLB(url: string, base: string, avance?: (p: number) =
   const r = new Map<string, BufferGeometry>(); g.scene.traverse((o) => { if (o instanceof Mesh) r.set(o.name, adaptar(o.geometry as BufferGeometry)); }); return r;
 }
 
+/** Una persona con esqueleto y su clip de movimiento. */
+let lector: GLTFLoader | null = null;
+export async function abrirPersona(url: string, base: string) {
+  lector ??= new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${base}draco/`).setWorkerLimit(3)); const g = await lector.loadAsync(url); return { escena: g.scene, clips: g.animations };
+}
+
 /** Empaqueta metal, rugosidad, oclusión y tipo en un solo atributo. */
 function adaptar(g: BufferGeometry): BufferGeometry {
   const o = new BufferGeometry(); const n = g.attributes['position']!.count;

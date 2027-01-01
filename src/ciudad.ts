@@ -253,7 +253,7 @@ export class Ciudad {
 
   /** Sitúa la ciudad alrededor del robot, que no se mueve del origen: en la sala, sobre la tarima; en la calle, a `z` metros de la avenida. */
   mover(t: number, dt: number, z: number, cam: Vector3, vista?: PerspectiveCamera, sala = false) {
-    const S = this.sala.grupo.position; this.enSala = sala; this.t.value = t; this.grupo.position.set(sala ? -S.x : -this.carril, sala ? -TARIMA : 0, sala ? -S.z : -z); this.grupo.updateMatrixWorld(); this.sala.mover(t, dt, this.altoPx.value, sala && vista ? cam : undefined);
+    const S = this.sala.grupo.position; this.enSala = sala; this.t.value = t; this.grupo.position.set(sala ? -S.x : -this.carril, sala ? -TARIMA : 0, sala ? -S.z : -z); this.grupo.updateMatrixWorld(); this.sala.mover(dt, this.altoPx.value, sala && vista ? cam : undefined, sala || Math.abs(S.z - z) < 70);
     const p = this.brillos.geometry.attributes['position'] as BufferAttribute;
     this.vida.mover(t, dt, sala ? S.z : z, vista, this.grupo.position.x); this.vida.autos.forEach((a, i) => { for (let k = 0; k < 4; k++) this.vida.faros(a, k, p, this.nBrillos + i * 4 + k); }); p.needsUpdate = true;
   }
@@ -272,8 +272,8 @@ export class Ciudad {
     const k = Math.min(1, 720 / Math.max(ancho, alto)), w = Math.round(ancho * k), h = Math.round(alto * k); if (this.espejo.width !== w || this.espejo.height !== h) this.espejo.setSize(w, h);
     this.uTam.value.set(ancho * dpr, alto * dpr); this.altoPx.value = alto * dpr * .5; const S = this.sala; S.refleja.value = this.enSala ? 1 : 0; const antes = r.getRenderTarget();
     if (!this.enSala) { r.setRenderTarget(this.nada); r.render(s, cam); r.setRenderTarget(antes); return; }
-    S.retratar(r, s); const c = this.espejoCam; c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; this.m.makeScale(1, -1, 1); c.matrixWorld.copy(this.m).multiply(cam.matrixWorld).multiply(this.m); c.matrixWorld.elements[13]! += 2 * (.012 - TARIMA); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrix.elements[9]! *= -1; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    this.suelo.visible = S.suelo.visible = false; r.setRenderTarget(this.espejo); r.clear(); r.render(s, c); r.setRenderTarget(antes); this.suelo.visible = S.suelo.visible = true;
+    S.ligera(true); S.retratar(r, s); const c = this.espejoCam; c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false; this.m.makeScale(1, -1, 1); c.matrixWorld.copy(this.m).multiply(cam.matrixWorld).multiply(this.m); c.matrixWorld.elements[13]! += 2 * (.012 - TARIMA); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrix.elements[9]! *= -1; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    this.suelo.visible = S.suelo.visible = false; r.setRenderTarget(this.espejo); r.clear(); r.render(s, c); r.setRenderTarget(antes); this.suelo.visible = S.suelo.visible = true; S.ligera(false);
   }
   private nada = new WebGLRenderTarget(1, 1);
 }

@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, type MeshStandardMaterial, NearestFilter, RGBAIntegerFormat, UnsignedShortType } from 'three';
 
 const ANCHO = 2048;
-export interface Cabeza { n: number; t: number; c: number; tel: number[][]; g: string }
+export interface Cabeza { n: number; t: number; c: number; }
 export interface Movimiento { cab: Cabeza[]; geo: BufferGeometry[]; mov: DataTexture }
 
 /** GitHub Pages no comprime los binarios, así que llegan comprimidos y se abren aquí. */

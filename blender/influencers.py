@@ -1,29 +1,32 @@
-"""Influencers: avatares de Microsoft Rocketbox (MIT) con más detalle que los peatones, que sostienen un teléfono.
-El cuerpo sigue un clip de la biblioteca; los brazos se resuelven con cinemática inversa hasta el teléfono.
-Uso: blender -b -P blender/influencers.py -- <activos> <salida> <índice> <avatar> <clip> <gesto> [foto]"""
-import bpy, sys, math, json, glob
+"""Influencers: avatares de Microsoft Rocketbox (MIT) con su malla completa, que sostienen un teléfono.
+El cuerpo sigue un clip de la biblioteca; los brazos se resuelven con cinemática inversa hasta el teléfono y los ojos lo miran.
+Cada persona sale como un GLB con esqueleto, así el navegador puede hacerla parpadear.
+Uso: blender -b -P blender/influencers.py -- <activos> <salida de GLB> <índice> <avatar> <clip> <gesto> <datos de textura>"""
+import bpy, bmesh, sys, os, math, json, glob
 from mathutils import Vector, Matrix
-ENT, SAL, IDX, AV, CLIP, GESTO, *VER = sys.argv[sys.argv.index('--') + 1:]; IDX = int(IDX); COL, TOPE, CUADROS, PASO = 4, 5200, 8, 15
+from mathutils.bvhtree import BVHTree
+ENT, SAL, IDX, AV, CLIP, GESTO, DAT = sys.argv[sys.argv.index('--') + 1:]; IDX = int(IDX); CUADROS, PASO = 16, 10
 fem = AV.startswith('Female'); g = 'f' if fem else 'm'
 bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
 def imp(f): a = set(bpy.data.objects); bpy.ops.import_scene.fbx(filepath=f); return [o for o in bpy.data.objects if o not in a]
 c = imp(glob.glob(f'{ENT}/{AV}/*.fbx')[0]); arm = next(o for o in c if o.type == 'ARMATURE'); o = next(o for o in c if o.type == 'MESH'); arm.animation_data_clear()
 k = next(x for x in imp(f'{ENT}/anim/{g}_{CLIP}.fbx') if x.type == 'ARMATURE'); ini, fin = k.animation_data.action.frame_range
-me = o.data; t = sum(len(p.vertices) - 2 for p in me.polygons); bpy.context.view_layer.objects.active = o; o.select_set(True)
-d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, TOPE / t); d.use_collapse_triangulate = True; bpy.ops.object.modifier_move_to_index(modifier='d', index=0); bpy.ops.object.modifier_apply(modifier='d'); me = o.data; bpy.ops.object.shade_smooth()
-# Casilla de 1024×1536: cuerpo abajo, cabeza y pelo encima
-uvl = me.uv_layers[0].data; tx, ty = IDX % COL, IDX // COL; W, H = COL * 1024, 2 * 1536
-def lugar(mat, u):
-    n = me.materials[mat].name.lower(); x, y = u.x % 1 if abs(u.x - .5) > .501 else u.x, u.y % 1 if abs(u.y - .5) > .501 else u.y
-    q = (0, 0, 1024, 1024) if 'body' in n else (0, 1024, 512, 512) if 'head' in n else (512, 1024, 512, 512)
-    return ((tx * 1024 + q[0] + 1 + x * (q[2] - 2)) / W, 1 - ((ty * 1536 + q[1] + 1 + (1 - y) * (q[3] - 2)) / H))
-me.calc_loop_triangles(); V = {}; orden = []; I = []; esq = []
-for tr in me.loop_triangles:
-    for l in tr.loops:
-        v = me.loops[l].vertex_index; u = lugar(tr.material_index, uvl[l].uv); q = (v, round(u[0], 5), round(u[1], 5))
-        if q not in V: V[q] = len(orden); orden.append((v, u)); esq.append([])
-        esq[V[q]].append(l)
-        I.append(V[q])
+me = o.data; bpy.context.view_layer.objects.active = o; o.select_set(True)
+# La cabeza y las manos llevan el doble de malla: de cerca no se ven aristas.
+mano_ = {g.index for g in o.vertex_groups if 'Finger' in g.name or g.name.endswith('Hand')}; enm = {v.index for v in me.vertices if sum(w.weight for w in v.groups if w.group in mano_) > .5}
+bm = bmesh.new(); bm.from_mesh(me); tipo = [m.name.lower() for m in me.materials]; car = [f for f in bm.faces if 'head' in tipo[f.material_index] or ('body' in tipo[f.material_index] and all(v.index in enm for v in f.verts))]
+bmesh.ops.subdivide_edges(bm, edges=list({e for f in car for e in f.edges}), cuts=1, use_grid_fill=True, smooth=1.0, use_smooth_even=True); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+for f in bm.faces: f.smooth = True
+bm.to_mesh(me); bm.free()
+if me.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+# Cada persona tiene su hoja de 1536×2560: cuerpo arriba; cabeza y mechones abajo.
+uvl = me.uv_layers[0].data; W, H = 1536, 2560; ojo = {o.vertex_groups[f'Bip01 {x}Eye'].index for x in 'RL'}; UO = []
+for p in me.polygons:
+    n = tipo[p.material_index]; q = (0, 0, 1536, 1536) if 'body' in n else (0, 1536, 1024, 1024) if 'head' in n else (1024, 1536, 512, 1024)
+    for l in p.loop_indices:
+        u = uvl[l].uv; x, y = u.x % 1 if abs(u.x - .5) > .501 else u.x, u.y % 1 if abs(u.y - .5) > .501 else u.y; X, Y = q[0] + 2 + x * (q[2] - 4), q[1] + 2 + (1 - y) * (q[3] - 4); uvl[l].uv = (X / W, 1 - Y / H)
+        if 'head' in n and sum(w.weight for w in me.vertices[me.loops[l].vertex_index].groups if w.group in ojo) > .9: UO.append((X / W, Y / H))
+mecha = [('opacity' in tipo[p.material_index]) for p in me.polygons]; json.dump(dict(av=AV, ojo=[sorted(u[k] for u in UO)[len(UO) // 2] for k in (0, 1)]), open(f'{DAT}/i{IDX}.json', 'w'))
 P = arm.pose.bones; AW = arm.matrix_world; cab = lambda n: AW @ P[n].head; act = bpy.context.view_layer.update
 def copia():
     for b in arm.data.bones:
@@ -67,7 +70,7 @@ def agarra(l, T, ancho, bajo=-.03, dedos=(.45, .55, .35), f=(.42, .80, -.35), pa
     fuera = Vector((-1 if l == 'R' else 1, 0, 0)); mano(l, borde - F * .088 - N * .024, F, N, Vector((0, .25, -1)) + fuera * .42); cierra(l, dedos)
 def posa(i):
     global TEL
-    s.frame_set(int(ini + (fin - ini) * .30) + i * PASO); copia(); sonrie(); h = cab('Bip01 Head'); ojos = h + Vector((0, -.09, .075)); q = math.sin(i / (CUADROS - 1) * math.pi); X = Vector
+    s.frame_set(int(ini + (fin - ini) * .25) + i * PASO); copia(); sonrie(); h = cab('Bip01 Head'); ojos = h + Vector((0, -.09, .075)); q = math.sin(i / (CUADROS - 1) * math.pi); X = Vector
     if GESTO == 'vertical': TEL = telefono(ojos + X((0, -.34, -.06 + .012 * q)), X((0, 1, .05)), X((0, 0, 1))); agarra('R', TEL, .078); agarra('L', TEL, .078)
     elif GESTO == 'una': TEL = telefono(ojos + X((-.06 + .01 * q, -.35, -.03)), X((.06, 1, .03)), X((.05, 0, 1))); agarra('R', TEL, .078)
     elif GESTO == 'apaisado': TEL = telefono(ojos + X((0, -.34, -.03 + .012 * q)), X((0, 1, .04)), X((1, 0, 0))); hor()
@@ -76,25 +79,43 @@ def posa(i):
     elif GESTO == 'texto':
         m = cab('Bip01 R Hand'); f = cab('Bip01 R Finger2') - m; t0 = cab('Bip01 R Finger1') - cab('Bip01 R Finger4'); n = t0.cross(f).normalized(); TEL = telefono(m + f.normalized() * .105 + n * .036, n, f)
     elif GESTO == 'tripode': TEL = None
+    mira(TEL.translation if TEL else ojos + X((0, -1, -.05)))
+def mira(p):
+    for l in 'RL':
+        n = f'Bip01 {l}Eye'; M = AW @ P[n].matrix; f = M.to_3x3().col[0].normalized(); gi = f.rotation_difference((p - M.translation).normalized()); e, a = gi.to_axis_angle(); gira(n, Matrix.Rotation(min(a, math.radians(24)), 3, e))
 def hor():
     # Apaisado: las manos toman los extremos del lado largo.
     G = TEL @ Matrix.Rotation(-math.pi / 2, 4, 'Z'); agarra('R', G, .150, -.005, f=(.30, .82, -.42)); agarra('L', G, .150, -.005, f=(.30, .82, -.42))
-FP, FN, TT = [], [], []
+raiz = bpy.data.objects.new('persona', None); s.collection.objects.link(raiz); tel = bpy.data.objects.new('telefono', None); s.collection.objects.link(tel); tel.rotation_mode = 'QUATERNION'
+CL = []
+for i in range(CUADROS): posa(i); CL.append(({b.name: b.matrix_basis.copy() for b in P}, TEL.copy() if TEL else None))
+def pon(i):
+    for b in P: b.matrix_basis = CL[i][0][b.name]
+    act()
+# Oclusión por vértice en la primera postura: cuello, axilas, pliegues y cuencas de los ojos
+pon(0); ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = ev.to_mesh(); M = ev.matrix_world; R = M.to_3x3().inverted().transposed(); w = [M @ v.co for v in m.vertices]; nn = [(R @ v.normal).normalized() for v in m.vertices]
+pel = cab('Bip01 Pelvis'); off = Vector((pel.x, pel.y, min(v.z for v in w))); arbol = BVHTree.FromPolygons(w, [tuple(p.vertices) for p in m.polygons if not mecha[p.index]]); ev.to_mesh_clear()
+DIR = []
+for i in range(40): r2 = (i + .5) / 40; a = i * 2.39996; DIR.append(Vector((math.sqrt(r2) * math.cos(a), math.sqrt(r2) * math.sin(a), math.sqrt(1 - r2))))
+c = me.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); me.color_attributes.active_color = c; me.color_attributes.render_color_index = me.color_attributes.active_color_index
+for i, (v, n) in enumerate(zip(w, nn)):
+    q = Vector((0, 0, 1)).rotation_difference(n); t = 0
+    for d in DIR: h = arbol.ray_cast(v + n * .003, q @ d, .45)[3]; t += 1 if h is None else min(1, h / .45) ** .6
+    x = max(.12, t / len(DIR)); c.data[i].color = (x, x, x, 1)
 for i in range(CUADROS):
-    posa(i); dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); m = ev.to_mesh(); M = ev.matrix_world; R = M.to_3x3().inverted().transposed(); w = [M @ v.co for v in m.vertices]; nn = [(R @ sum((m.corner_normals[l].vector for l in q), Vector())).normalized() for q in esq]   # normales suaves del avatar original
-    if i == 0: pel = cab('Bip01 Pelvis'); off = Vector((pel.x, pel.y, min(v.z for v in w)))
-    FP.append([w[v] - off for v, _ in orden]); FN.append(nn); ev.to_mesh_clear()
-    if TEL: G = Matrix.Translation(-off) @ TEL; TT.append([round(x, 4) for c in range(4) for x in (G[0][c], G[2][c], -G[1][c])])  # columnas x, y, z y posición, con y hacia arriba
-n = len(orden)
-def oct(v): d = abs(v.x) + abs(v.y) + abs(v.z) or 1; x, y = v.x / d, v.y / d; (x, y) = (x, y) if v.z >= 0 else ((1 - abs(y)) * (1 if x >= 0 else -1), (1 - abs(x)) * (1 if y >= 0 else -1)); return round((x * .5 + .5) * 255) | round((y * .5 + .5) * 255) << 8
-q = lambda v, lo, hi: max(0, min(4095, round((v - lo) / (hi - lo) * 4095))); sec = []; previo = [0] * (n * 4)
-for fp, fn in zip(FP, FN):
-    ac = []
-    for v, m in zip(fp, fn): ac += [q(v.x, -1.25, 1.25), q(v.z, 0, 2.5), q(-v.y, -1.25, 1.25), oct(Vector((m.x, m.z, -m.y)))]
-    d = [(x - y) & 65535 for x, y in zip(ac, previo)]; d = [x for c in range(4) for x in d[c::4]]; sec.append(bytes(x & 255 for x in d) + bytes(x >> 8 for x in d)); previo = ac
-open(f'{SAL}/i{IDX:02d}.bin', 'wb').write(b''.join(sec)); json.dump(dict(n=n, i=I, uv=[round(x, 5) for _, u in orden for x in u], tel=TT, av=AV, gesto=GESTO), open(f'{SAL}/i{IDX:02d}.json', 'w'))
-print('INFLUENCER', IDX, AV, GESTO, 'v', n, 'tris', len(I) // 3)
-if VER:
-    if TEL: bpy.ops.mesh.primitive_cube_add(size=1); b = bpy.context.object; b.matrix_world = TEL @ Matrix.Diagonal((.0715, .1496, .008, 1)); b.color = (.05, .05, .9, 1)
-    r = s.render; r.engine = 'BLENDER_WORKBENCH'; r.resolution_x = 420; r.resolution_y = 560; s.display.shading.light = 'STUDIO'; s.display.shading.color_type = 'TEXTURE'; cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera = cam; cam.data.lens = 55; h = cab('Bip01 Head')
-    for t, d in (('a', Vector((1.0, -1.7, .2))), ('b', Vector((-1.5, .8, .3)))): cen = h + Vector((0, -.15, -.15)); cam.location = cen + d; cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler(); r.filepath = f'{VER[0]}/i{IDX}_{t}.png'; bpy.ops.render.render(write_still=True)
+    pon(i); s.frame_set(i)
+    pon(i)
+    for b in P: b.rotation_mode = 'QUATERNION'; b.matrix_basis = CL[i][0][b.name]; b.keyframe_insert('rotation_quaternion', frame=i); b.keyframe_insert('location', frame=i)
+    if CL[i][1]: tel.matrix_world = CL[i][1]; tel.keyframe_insert('location', frame=i); tel.keyframe_insert('rotation_quaternion', frame=i)
+for x in list(bpy.data.objects):
+    if x not in (raiz, arm, o, tel) or (x is tel and not TEL): bpy.data.objects.remove(x)
+for x in (arm, *([tel] if TEL else [])): x.parent = raiz
+raiz.location = -off; raiz.name = 'persona'; s.frame_start, s.frame_end = 0, CUADROS - 1; s.render.fps = 30; o.name = o.data.name = 'cuerpo'
+mt = bpy.data.materials.new('persona'); me.materials.clear(); me.materials.append(mt)
+for p in me.polygons: p.material_index = 0
+# Versión ligera para el reflejo, los teléfonos y todo lo que esté a más de dos metros y medio
+lj = o.copy(); lj.data = o.data.copy(); s.collection.objects.link(lj); lj.name = lj.data.name = 'lejos'; bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = lj; lj.select_set(True)
+d = lj.modifiers.new('d', 'DECIMATE'); d.ratio = 5500 / len(lj.data.polygons); bpy.ops.object.modifier_move_to_index(modifier='d', index=0); bpy.ops.object.modifier_apply(modifier='d')
+f = f'{SAL}/persona{IDX}.glb'; bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', export_yup=True, export_animations=True, export_animation_mode='SCENE', export_force_sampling=True, export_optimize_animation_size=True, export_skins=True, export_all_influences=False, export_materials='EXPORT', export_vertex_color='ACTIVE', export_normals=True, export_cameras=False, export_lights=False,
+    export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=7, export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12, export_draco_color_quantization=8, export_draco_generic_quantization=10)
+print('INFLUENCER', IDX, AV, GESTO, 'v', len(me.vertices), 'tris', len(me.polygons), os.path.getsize(f) // 1024, 'KB', [round(x, 2) for x in off])

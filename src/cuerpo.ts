@@ -1,5 +1,5 @@
 import { ACCIONES, posar, poseNueva, type Accion } from './acciones.ts';
-import { QUIETO, type Gesto } from './rig.ts';
+import { QUIETO, type Carga, type Gesto } from './esqueleto.ts';
 import { AVANCE, RITMO, type Motor } from './motor.ts';
 
 export type Modo = 'quieto' | 'caminar' | 'correr' | 'agachar' | Accion;
@@ -10,7 +10,7 @@ const PASEO = .36 * .78 / .6;
 
 /** Decide la postura: marcha, carrera o una acción, y funde una con otra sin saltos. */
 export class Cuerpo {
-  modo: Modo = 'quieto'; t = 0; fase = 0; velocidad = 0; caja = 0; planta = 0; readonly g: Gesto = { ...QUIETO };
+  modo: Modo = 'quieto'; t = 0; fase = 0; velocidad = 0; carga: Carga | null = null; peso = 0; planta = 0; readonly g: Gesto = { ...QUIETO };
   private camina = 0; private corre = 0; private agacha = 0; private vivo = 0; private apoyo = 0; private k = 1; private deG: Gesto = { ...QUIETO }; private deP = new Float32Array(10); private P = new Float32Array(10);
 
   paso(mo: Motor, dt: number, t: number, modo: Modo, extra: Partial<Gesto>, op: { vivo: number; agacha: number; planta: boolean }, salto: boolean) {
@@ -29,6 +29,6 @@ export class Cuerpo {
       // Las acciones ya traen su propio ritmo; los gestos sueltos se suavizan.
       this.g[c] = esAccion(modo) || this.k < 1 ? this.deG[c] + (m - this.deG[c]) * f : a(this.g[c], m, c.startsWith('mano') ? 14 : 4);
     }
-    this.caja = ac.caja; this.planta = a(this.planta, ac.planta || op.planta ? 1 : 0, 4);
+    this.carga = ac.carga; this.peso = (ac.carga?.manos ?? 0) * f; this.planta = a(this.planta, ac.planta || op.planta ? 1 : 0, 4);
   }
 }
